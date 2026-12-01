@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>크리스마스 탈출</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #070d22;
+    color: #fff;
+    font-family: "Malgun Gothic", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 14px;
+  }
+  h1 { font-size: 26px; margin-bottom: 6px; color: #ffd84d; text-shadow: 0 0 12px rgba(255,216,77,0.5); }
+  .help {
+    background: rgba(255,255,255,0.08); border-radius: 10px;
+    padding: 6px 16px; margin-bottom: 10px; font-size: 15px;
+    text-align: center; line-height: 1.7; max-width: 960px;
+  }
+  .help b { color: #ffd84d; }
+  #wrap {
+    position: relative; width: 100%; max-width: 960px;
+    border-radius: 12px; border: 3px solid #ffd84d; overflow: hidden; background: #000;
+  }
+  #game { display: block; width: 100%; touch-action: none; }
+  #hud {
+    position: absolute; top: 10px; left: 14px; right: 14px;
+    display: none; justify-content: space-between;
+    font-weight: bold; font-size: 17px; line-height: 1.5;
+    text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none;
+  }
+  #bar { width: 200px; height: 12px; background: rgba(255,255,255,0.3); border-radius: 6px; overflow: hidden; margin-top: 4px; margin-left: auto; }
+  #barFill { height: 100%; width: 0; background: linear-gradient(90deg, #ffd84d, #ff7b39); }
+  #subtitle {
+    position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
+    background: rgba(0,0,0,0.7); padding: 10px 22px; border-radius: 12px;
+    font-size: 20px; text-align: center; width: max-content; max-width: 92%;
+    pointer-events: none; display: none; line-height: 1.5;
+  }
+  #dialog {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    width: 88%; max-width: 760px; display: none; gap: 14px; align-items: center;
+    background: rgba(20, 28, 60, 0.9); border: 2px solid #ffd84d; border-radius: 14px;
+    padding: 12px 16px; pointer-events: none;
+  }
+  #dlgFace { font-size: 44px; }
+  #dlgName { color: #ffd84d; font-weight: bold; font-size: 16px; }
+  #dlgText { font-size: 18px; line-height: 1.5; min-height: 54px; }
+  #skip { position: absolute; right: 14px; bottom: 6px; font-size: 13px; opacity: 0.8; pointer-events: none; }
+  #msg {
+    position: absolute; inset: 0; display: none;
+    flex-direction: column; justify-content: center; align-items: center;
+    background: rgba(0,0,0,0.6); text-align: center; gap: 12px; font-size: 20px; padding: 20px;
+  }
+  #msg h2 { color: #ffd84d; font-size: 36px; }
+  #vig { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(200,0,0,0.75) 100%); }
+  #flash { position: absolute; inset: 0; background: rgba(255,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  .lid { position: absolute; left: -10%; width: 120%; height: 0; background: #000; pointer-events: none; }
+  #lidT { top: 0; border-radius: 0 0 50% 50%; }
+  #lidB { bottom: 0; border-radius: 50% 50% 0 0; }
+  .touch { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+  .touch button {
+    font-size: 17px; padding: 12px 16px; border-radius: 10px; border: none;
+    background: #c0392b; color: #fff; font-family: inherit;
+    user-select: none; -webkit-user-select: none;
+  }
+</style>
+</head>
+<body>
+  <h1>🎁 크리스마스 탈출 3D</h1>
+  <div class="help">
+    나는 <b>선물 상자</b>! 바람에 떨어져 엉뚱한 집에 왔어요. 집들을 탈출해서 <b>별이 빛나는 원래 집 ★</b>까지 가세요!<br>
+    🖱 <b>화면 클릭 → 마우스로 둘러보기</b>(Esc 해제) · <b>W S</b>(↑ ↓) 앞뒤 · <b>A D</b> 옆으로 · <b>← →</b> 몸 돌리기 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>C</b> 웅크리기 · <b>E</b> 쿠키<br>
+    장난감·선물 친구에게 <b>다가가면</b> 힌트를 들을 수 있어요
+  </div>
+  <div id="wrap">
+    <canvas id="game"></canvas>
+    <div id="hud">
+      <div><span id="place"></span><br><span id="lives"></span> <span id="time"></span><br><span id="inv"></span></div>
+      <div style="text-align:right"><span id="dist"></span><div id="bar"><div id="barFill"></div></div></div>
+    </div>
+    <div id="subtitle"></div>
+    <div id="dialog"><div id="dlgFace"></div><div><div id="dlgName"></div><div id="dlgText"></div></div></div>
+    <div id="vig"></div>
+    <div id="flash"></div>
+    <div id="lidT" class="lid"></div>
+    <div id="lidB" class="lid"></div>
+    <div id="fade"></div>
+    <div id="skip">Enter: 건너뛰기</div>
+    <div id="msg"></div>
+  </div>
+  <div class="touch">
+    <button data-key="turnL">◀ 돌기</button>
+    <button data-key="fwd">▲ 앞</button>
+    <button data-key="back">▼ 뒤</button>
+    <button data-key="turnR">돌기 ▶</button>
+    <button data-key="run">달리기</button>
+    <button data-key="jump">점프</button>
+    <button data-key="crouch">웅크리기</button>
+    <button data-key="drop">🍪 쿠키</button>
+  </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if (!window.THREE) {
+  document.getElementById("msg").style.display = "flex";
+  document.getElementById("msg").innerHTML = "<h2>3D 도구를 불러오지 못했어요</h2><div>인터넷 연결을 확인하고 새로고침(F5) 해 주세요.</div>";
+  throw new Error("three.js not loaded");
+}
+
+// =====================================================
+//  설정
+// =====================================================
+const START_Z = 9;        // 잘못 온 집 현관 앞
+const GOAL_Z = -230;      // 원래 집 현관
+const ROAD = 2.7;         // 길 폭(절반)
+const ROOM_X = 400;       // 잘못 온 집 실내 위치
+const END_X = -400;       // 원래 집 실내 위치
+const RW = 6, RD = 7, RH = 4; // 방 크기(절반 폭, 절반 깊이, 높이)
+
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = u => u * u * (3 - 2 * u);
+
+// =====================================================
+//  렌더러 · 장면
+// =====================================================
+const canvas = $("game"), wrap = $("wrap");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a1430);
+const streetFog = new THREE.FogExp2(0x22325f, 0.016);
+const roomFog = new THREE.Fog(0x000000, 200, 300);
+scene.fog = streetFog;
+const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.03, 700);
+camera.rotation.order = "YXZ";
+
+function resize() {
+  const w = wrap.clientWidth, h = Math.round(w * 9 / 16);
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+resize();
+
+const hemi = new THREE.HemisphereLight(0xa8c0ff, 0x46557d, 0.9);
+scene.add(hemi);
+const moon = new THREE.DirectionalLight(0xc8d8ff, 0.85);
+moon.castShadow = true;
+moon.shadow.mapSize.set(2048, 2048);
+Object.assign(moon.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 120 });
+moon.shadow.bias = -0.0006;
+scene.add(moon, moon.target);
+
+// =====================================================
+//  재료(머티리얼) · 텍스처 도우미
+// =====================================================
+const matCache = {};
+function M(color, o = {}) {
+  const k = color + JSON.stringify(o);
+  return matCache[k] || (matCache[k] = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.8, metalness: 0 }, o)));
+}
+const EM = (color, k = 1.2) => M(color, { emissive: color, emissiveIntensity: k, roughness: 0.4 });
+const snowM = M(0xf5f9ff, { roughness: 1 });
+const iceM = M(0xd8ecff, { roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.85 });
+const goldM = M(0xffc107, { metalness: 0.7, roughness: 0.3 });
+const blackM = M(0x151515, { roughness: 0.5 });
+const BULBS = [0xff4d4d, 0xffd84d, 0x4dff88, 0x4dc3ff, 0xff66cc];
+
+function makeTex(w, h, draw, rx = 1, ry = 1) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 4;
+  return t;
+}
+const TEX = {
+  snow: makeTex(256, 256, (g, w, h) => {
+    g.fillStyle = "#eef3fb"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2500; i++) {
+      g.fillStyle = `rgba(170,190,235,${Math.random() * 0.25})`;
+      g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() * 2.5, 0, 7); g.fill();
+    }
+  }, 40, 80),
+  road: makeTex(128, 256, (g, w, h) => {
+    g.fillStyle = "#d3dceb"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1500; i++) {
+      g.fillStyle = `rgba(110,130,165,${Math.random() * 0.15})`;
+      g.fillRect(Math.random() * w, Math.random() * h, 2, 2 + Math.random() * 6);
+    }
+    [[0.2, 0.36], [0.64, 0.8]].forEach(([a, b]) => {
+      const gr = g.createLinearGradient(a * w, 0, b * w, 0);
+      gr.addColorStop(0, "rgba(110,130,165,0)"); gr.addColorStop(0.5, "rgba(110,130,165,0.45)"); gr.addColorStop(1, "rgba(110,130,165,0)");
+      g.fillStyle = gr; g.fillRect(a * w, 0, (b - a) * w, h);
+    });
+  }, 1, 30),
+  siding: makeTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 16) {
+      g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(0, y, w, 2);
+      g.fillStyle = "rgba(255,255,255,0.6)"; g.fillRect(0, y + 2, w, 1);
+    }
+    for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 8, 1); }
+  }, 2, 2),
+  brick: makeTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#d9cfc4"; g.fillRect(0, 0, w, h);
+    for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) {
+      const v = Math.random() * 30;
+      g.fillStyle = `rgb(${150 + v | 0},${55 + v / 2 | 0},${45 + v / 2 | 0})`;
+      g.fillRect(c * 32 + (r % 2) * 16 + 2, r * 16 + 2, 28, 12);
+    }
+  }, 1, 1),
+  wood: makeTex(256, 256, (g, w, h) => {
+    for (let i = 0; i < 8; i++) {
+      const v = Math.random() * 25;
+      g.fillStyle = `rgb(${140 + v | 0},${92 + v | 0},${55 + v / 2 | 0})`; g.fillRect(0, i * 32, w, 32);
+      g.fillStyle = "rgba(0,0,0,0.3)"; g.fillRect(0, i * 32, w, 2); g.fillRect(Math.random() * w, i * 32, 2, 32);
+      for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(60,30,10,${Math.random() * 0.15})`; g.fillRect(Math.random() * w, i * 32 + Math.random() * 32, 20 + Math.random() * 40, 1); }
+    }
+  }, 3, 3),
+  paper: makeTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 32) { g.fillStyle = "rgba(0,0,0,0.07)"; g.fillRect(x, 0, 10, h); }
+    for (let y = 8; y < h; y += 32) for (let x = 21; x < w; x += 32) { g.fillStyle = "rgba(170,40,40,0.3)"; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  }, 6, 2),
+  candy: makeTex(64, 64, (g, w, h) => {
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#d81b29";
+    for (let i = -2; i < 3; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32 + 14, 0); g.lineTo(i * 32 + 14 + 64, h); g.lineTo(i * 32 + 64, h); g.fill(); }
+  }, 2, 3),
+  ball: makeTex(128, 64, (g, w, h) => {
+    g.fillStyle = "#f3f7ff"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(150,170,210,${Math.random() * 0.4})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 0, 7); g.fill(); }
+  }, 1, 1),
+};
+const tmCache = {};
+function TM(tex, color = 0xffffff, o = {}) {
+  const k = tex.uuid + color + JSON.stringify(o);
+  return tmCache[k] || (tmCache[k] = new THREE.MeshStandardMaterial(Object.assign({ map: tex, color, roughness: 0.85 }, o)));
+}
+
+// 빛 번짐(glow)
+const glowTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.2, "rgba(255,255,255,0.7)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const glowPtMats = {};
+function glowPoints(list, size) {
+  const pos = [], col = [], c = new THREE.Color();
+  list.forEach(([x, y, z, color]) => { pos.push(x, y, z); c.set(color); col.push(c.r, c.g, c.b); });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  const m = glowPtMats[size] || (glowPtMats[size] = new THREE.PointsMaterial({
+    size, map: glowTex, vertexColors: true, transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+  }));
+  return new THREE.Points(geo, m);
+}
+function glowSprite(color, size, opacity = 0.9) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  s.scale.set(size, size, 1);
+  return s;
+}
+function textSprite(text, bg, fg, w = 4, h = 1) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = bg;
+  g.beginPath(); g.moveTo(30, 6); g.arcTo(506, 6, 506, 122, 24); g.arcTo(506, 122, 6, 122, 24); g.arcTo(6, 122, 6, 6, 24); g.arcTo(6, 6, 506, 6, 24); g.fill();
+  g.strokeStyle = fg; g.lineWidth = 6; g.stroke();
+  g.fillStyle = fg; g.font = "bold 56px 'Malgun Gothic', sans-serif";
+  g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 256, 68);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+  s.scale.set(w, h, 1);
+  return s;
+}
+
+// 도형 도우미
+function mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; }
+const BOX = (w, h, d, mat, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+const SPH = (r, mat, x, y, z, seg = 14) => mesh(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.75 | 0)), mat, x, y, z);
+const CYL = (rt, rb, h, mat, x, y, z, seg = 12) => mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z);
+const CONE = (r, h, mat, x, y, z, seg = 12) => mesh(new THREE.ConeGeometry(r, h, seg), mat, x, y, z);
+const TOR = (r, t, mat, x, y, z, arc = Math.PI * 2) => mesh(new THREE.TorusGeometry(r, t, 8, 20, arc), mat, x, y, z);
+function starMesh(r, mat) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 ? r * 0.45 : r, a = i / 10 * Math.PI * 2 + Math.PI / 2;
+    if (i === 0) s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  const geo = new THREE.ExtrudeGeometry(s, { depth: r * 0.35, bevelEnabled: false });
+  geo.center();
+  return new THREE.Mesh(geo, mat);
+}
+
+// 많은 조각을 재료별로 하나로 합쳐서 빠르게 그리기
+function mergeGeos(geos) {
+  const out = new THREE.BufferGeometry();
+  for (const n of ["position", "normal", "uv", "color"]) {
+    if (!geos.every(g => g.attributes[n])) continue;
+    let total = 0; geos.forEach(g => total += g.attributes[n].array.length);
+    const arr = new Float32Array(total); let off = 0;
+    geos.forEach(g => { arr.set(g.attributes[n].array, off); off += g.attributes[n].array.length; });
+    out.setAttribute(n, new THREE.BufferAttribute(arr, geos[0].attributes[n].itemSize));
+  }
+  return out;
+}
+function bake(g) {
+  g.updateMatrixWorld(true);
+  const buckets = new Map(), keep = [];
+  (function walk(o) {
+    for (const c of o.children) {
+      if (c.userData.keep || c.isSprite || c.isPoints || c.isLight || c.isLine) { keep.push(c); continue; }
+      if (c.isMesh) {
+        let geo = c.geometry.clone().applyMatrix4(c.matrixWorld);
+        if (geo.index) geo = geo.toNonIndexed();
+        if (!buckets.has(c.material)) buckets.set(c.material, []);
+        buckets.get(c.material).push(geo);
+      }
+      walk(c);
+    }
+  })(g);
+  const out = new THREE.Group();
+  buckets.forEach((geos, mat) => {
+    const m = new THREE.Mesh(mergeGeos(geos), mat);
+    m.castShadow = !mat.transparent; m.receiveShadow = true;
+    out.add(m);
+  });
+  keep.forEach(c => { c.matrixWorld.decompose(c.position, c.quaternion, c.scale); out.add(c); });
+  out.userData = g.userData;
+  return out;
+}
+
+// =====================================================
+//  하늘 · 달 · 별
+// =====================================================
+const sky = (() => {
+  const geo = new THREE.SphereGeometry(320, 32, 16);
+  const col = [], top = new THREE.Color(0x03060f), hor = new THREE.Color(0x2a3d72);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.max(0, p.getY(i) / 320);
+    const c = hor.clone().lerp(top, Math.pow(t, 0.5));
+    col.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  m.renderOrder = -10;
+  const sp = [];
+  for (let i = 0; i < 900; i++) {
+    const a = Math.random() * Math.PI * 2, e = rnd(0.12, 1.45);
+    sp.push(Math.cos(a) * Math.cos(e) * 300, Math.sin(e) * 300, Math.sin(a) * Math.cos(e) * 300);
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+  m.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false })));
+  const moonBall = SPH(10, new THREE.MeshBasicMaterial({ color: 0xfff4d6, fog: false }), -110, 130, -230, 24);
+  m.add(moonBall);
+  const mg = glowSprite(0xbfd4ff, 90, 0.5); mg.position.copy(moonBall.position); m.add(mg);
+  scene.add(m);
+  return m;
+})();
+
+// =====================================================
+//  나무 · 집 · 가로등
+// =====================================================
+function jaggedCone(r, h) {
+  const geo = new THREE.ConeGeometry(r, h, 18, 6);
+  const p = geo.attributes.position, col = [];
+  const dark = new THREE.Color(0x0f4020), green = new THREE.Color(0x1f7a3c), snow = new THREE.Color(0xf2f7ff);
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const t = (y + h / 2) / h, a = Math.atan2(z, x);
+    let s = clamp((t - 0.5) / 0.35, 0, 1) * (0.55 + 0.45 * Math.sin(a * 5));
+    if (t < 0.01) {
+      const k = 1 + 0.12 * Math.sin(a * 9);
+      x *= k; z *= k; y -= 0.14 * (0.5 + 0.5 * Math.cos(a * 9));
+      s = Math.max(s, 0.45 * (0.5 + 0.5 * Math.cos(a * 9)));
+    }
+    p.setXYZ(i, x, y, z);
+    const c = dark.clone().lerp(green, t).lerp(snow, clamp(s, 0, 1));
+    col.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+const treeMat = M(0xffffff, { vertexColors: true, flatShading: true, roughness: 0.9 });
+const ORN = [0xd81b29, 0xffc107, 0x1e88e5, 0xe0e0e0, 0x8e24aa];
+function makeTree(deco = true) {
+  const g = new THREE.Group(), glows = [];
+  g.add(CYL(0.16, 0.22, 0.8, M(0x5b3a1e), 0, 0.4, 0));
+  const tiers = [[1.5, 1.6, 1.15], [1.18, 1.4, 1.85], [0.88, 1.2, 2.5], [0.56, 1.0, 3.1]];
+  tiers.forEach(([r, h, y]) => g.add(mesh(jaggedCone(r, h), treeMat, 0, y, 0)));
+  if (deco) {
+    tiers.forEach(([r, h, y], ti) => {
+      for (let i = 0; i < 4 - ti / 2; i++) {
+        const a = rnd(0, 6.28), f = rnd(0.15, 0.6), rr = r * (1 - f) + 0.06;
+        g.add(SPH(0.09, M(pick(ORN), { metalness: 0.6, roughness: 0.25 }), Math.cos(a) * rr, y - h / 2 + h * f, Math.sin(a) * rr, 10));
+      }
+    });
+    for (let i = 0; i < 22; i++) {
+      const u = i / 22, a = u * Math.PI * 7, y = 0.55 + u * 2.9, rr = 1.45 * (1 - u * 0.85) + 0.02;
+      const c = BULBS[i % BULBS.length];
+      g.add(SPH(0.045, EM(c, 1.6), Math.cos(a) * rr, y, Math.sin(a) * rr, 6));
+      glows.push([Math.cos(a) * rr, y, Math.sin(a) * rr, c]);
+    }
+    const st = starMesh(0.28, EM(0xffd84d, 1.4)); st.position.y = 3.78; g.add(st);
+    glows.push([0, 3.78, 0, 0xffe58a]);
+  }
+  const out = bake(g);
+  if (glows.length) {
+    out.add(glowPoints(glows.slice(0, -1), 0.45));
+    out.add(glowPoints([glows[glows.length - 1]], 2.2));
+  }
+  return out;
+}
+
+function addWindow(g, x, y, z, rotY, mode, glows, s = 1) {
+  const wg = new THREE.Group(); wg.position.set(x, y, z); wg.rotation.y = rotY;
+  const W = 1.1 * s, H = 1.2 * s, fr = M(0xf2f2f2);
+  const pane = mode === "lit" ? EM(0xffc35c, 1.3) : mode === "night" ? EM(0x203a7a, 0.7) : M(0x23304f, { roughness: 0.15, metalness: 0.4 });
+  wg.add(BOX(W, H, 0.05, pane, 0, 0, 0));
+  wg.add(BOX(W + 0.16, 0.08, 0.1, fr, 0, H / 2, 0.03), BOX(W + 0.16, 0.08, 0.1, fr, 0, -H / 2, 0.03));
+  wg.add(BOX(0.08, H, 0.1, fr, -W / 2, 0, 0.03), BOX(0.08, H, 0.1, fr, W / 2, 0, 0.03));
+  wg.add(BOX(0.05, H, 0.08, fr, 0, 0, 0.03), BOX(W, 0.05, 0.08, fr, 0, 0, 0.03));
+  wg.add(BOX(W + 0.3, 0.1, 0.25, snowM, 0, -H / 2 - 0.06, 0.1));
+  if (mode === "night") {
+    const cur = M(0xb71c1c, { roughness: 0.9 });
+    wg.add(BOX(0.35, H + 0.4, 0.06, cur, -W / 2 - 0.2, 0.1, 0.1), BOX(0.35, H + 0.4, 0.06, cur, W / 2 + 0.2, 0.1, 0.1));
+  }
+  g.add(wg);
+  if (mode === "lit" && glows) glows.push([x + Math.sin(rotY) * 0.4, y, z + Math.cos(rotY) * 0.4, 0xffa640]);
+}
+
+function makeHouse({ wall, roof, lit = true, w = 6, d = 6.5, h = 3.4, door = 0x7b2d26 }) {
+  const g = new THREE.Group(), bulbs = [], wins = [];
+  const wallM = TM(TEX.siding, wall);
+  g.add(BOX(w + 0.25, 0.35, d + 0.25, M(0x7d828c), 0, 0.175, 0));
+  g.add(BOX(w, h, d, wallM, 0, 0.35 + h / 2, 0));
+  const top = 0.35 + h, rh = 2.3, half = w / 2 + 0.5, drop = 0.3;
+  const len = Math.hypot(half, rh + drop), ang = Math.atan2(rh + drop, half);
+  const roofM = M(roof, { roughness: 0.7 });
+  for (const s of [-1, 1]) {
+    const cx = s * half / 2, cy = top - drop + (rh + drop) / 2;
+    const r = BOX(len + 0.1, 0.2, d + 0.9, roofM, cx, cy, 0); r.rotation.z = -s * ang; g.add(r);
+    const nx = s * Math.sin(ang), ny = Math.cos(ang);
+    const sn = BOX(len - 0.1, 0.16, d + 0.95, snowM, cx + nx * 0.16, cy + ny * 0.16, 0); sn.rotation.z = -s * ang; g.add(sn);
+    for (let z = -d / 2 - 0.3; z <= d / 2 + 0.3; z += 0.3) {
+      const L = rnd(0.12, 0.5);
+      const ic = CONE(0.045, L, iceM, s * (half - 0.05), top - drop - 0.06 - L / 2, z, 5); ic.rotation.x = Math.PI; g.add(ic);
+    }
+    for (let z = -d / 2 - 0.2, i = 0; z <= d / 2 + 0.2; z += 0.5, i++) {
+      const c = BULBS[(i + (s > 0 ? 2 : 0)) % BULBS.length];
+      g.add(SPH(0.06, EM(c, 1.6), s * (half - 0.1), top - drop - 0.02, z, 6));
+      bulbs.push([s * (half - 0.1), top - drop - 0.02, z, c]);
+    }
+  }
+  const tri = new THREE.Shape(); tri.moveTo(-w / 2, 0); tri.lineTo(w / 2, 0); tri.lineTo(0, rh); tri.lineTo(-w / 2, 0);
+  g.add(mesh(new THREE.ExtrudeGeometry(tri, { depth: d, bevelEnabled: false }), wallM, 0, top, -d / 2));
+  g.add(BOX(0.3, 0.2, d + 0.95, snowM, 0, top + rh + 0.12, 0));
+  // 굴뚝
+  const chx = w * 0.25, chz = -d * 0.2, roofY = top - drop + (rh + drop) * (1 - chx / half), chH = rh * 0.85;
+  g.add(BOX(0.8, chH + 0.8, 0.8, TM(TEX.brick), chx, roofY + (chH + 0.8) / 2 - 0.8, chz));
+  g.add(BOX(0.56, 0.04, 0.56, blackM, chx, roofY + chH + 0.005, chz));
+  [[0, 0.42], [0, -0.42], [0.42, 0], [-0.42, 0]].forEach(([ox, oz]) =>
+    g.add(BOX(ox ? 0.14 : 1.0, 0.16, oz ? 0.14 : 1.0, snowM, chx + ox, roofY + chH + 0.06, chz + oz)));
+  const marker = new THREE.Object3D(); marker.position.set(chx, roofY + chH, chz); marker.userData.keep = true; g.add(marker);
+  g.userData.chimney = marker;
+  // 현관
+  const fz = d / 2;
+  g.add(BOX(1.6, 2.5, 0.12, M(0xf2f2f2), 0, 0.35 + 1.25, fz + 0.03));
+  g.add(BOX(1.25, 2.2, 0.14, M(door, { roughness: 0.6 }), 0, 0.35 + 1.1, fz + 0.06));
+  const pnl = M(new THREE.Color(door).multiplyScalar(0.75).getHex(), { roughness: 0.6 });
+  [[-0.28, 0.95], [0.28, 0.95], [-0.28, 1.8], [0.28, 1.8]].forEach(([x, y]) => g.add(BOX(0.42, 0.65, 0.04, pnl, x, 0.35 + y - 0.3, fz + 0.14)));
+  g.add(SPH(0.06, goldM, 0.45, 1.45, fz + 0.16, 8));
+  g.add(TOR(0.3, 0.09, M(0x1f6b35, { roughness: 0.9 }), 0, 2.2, fz + 0.2));
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; g.add(SPH(0.04, M(0xd50000), Math.cos(a) * 0.3, 2.2 + Math.sin(a) * 0.3, fz + 0.29, 6)); }
+  g.add(BOX(0.24, 0.12, 0.06, M(0xd50000), 0, 1.93, fz + 0.28));
+  g.add(BOX(2, 0.35, 0.7, M(0x9aa0aa), 0, 0.175, fz + 0.45));
+  g.add(SPH(0.08, EM(0xffe0a0, 2), 1.0, 2.5, fz + 0.15, 8));
+  wins.push([1.0, 2.5, fz + 0.3, 0xffc070]);
+  addWindow(g, -(w / 2 - 1.25), 0.35 + 1.9, fz + 0.04, 0, lit ? "lit" : "dark", wins);
+  addWindow(g, w / 2 - 1.25, 0.35 + 1.9, fz + 0.04, 0, lit || Math.random() < 0.5 ? "lit" : "dark", wins);
+  addWindow(g, 0, top + 0.95, fz + 0.04, 0, lit ? "lit" : "dark", wins, 0.6);
+  for (const s of [-1, 1]) addWindow(g, s * (w / 2 + 0.04), 0.35 + 1.9, 0, s * Math.PI / 2, lit ? "lit" : "dark", null);
+  for (const [x, z] of [[-w / 2, fz], [w / 2, fz], [-w / 2, -fz], [w / 2, -fz]]) {
+    const dr = SPH(0.7, snowM, x, 0.05, z, 10); dr.scale.set(1.3, 0.45, 1); g.add(dr);
+  }
+  const out = bake(g);
+  out.add(glowPoints(bulbs, 0.6));
+  out.add(glowPoints(wins, 2.6));
+  return out;
+}
+
+function makeLamp() {
+  const g = new THREE.Group(), pole = M(0x1d3b2a, { metalness: 0.5, roughness: 0.4 });
+  g.add(CYL(0.2, 0.24, 0.35, pole, 0, 0.17, 0), CYL(0.07, 0.09, 3, pole, 0, 1.6, 0));
+  g.add(BOX(0.38, 0.48, 0.38, EM(0xffd27a, 1.6), 0, 3.3, 0));
+  const cap = CONE(0.36, 0.3, pole, 0, 3.7, 0, 4); cap.rotation.y = Math.PI / 4; g.add(cap);
+  const sc = SPH(0.22, snowM, 0, 3.78, 0, 8); sc.scale.y = 0.5; g.add(sc);
+  g.add(BOX(0.4, 0.14, 0.08, M(0xd50000), 0, 2.6, 0.1), BOX(0.12, 0.3, 0.08, M(0xd50000), 0, 2.45, 0.1));
+  const out = bake(g);
+  out.add(glowPoints([[0, 3.3, 0, 0xffc870]], 4));
+  return out;
+}
+
+// =====================================================
+//  마을 만들기
+// =====================================================
+const ground = mesh(new THREE.PlaneGeometry(220, 420), TM(TEX.snow), 0, 0, -110);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+scene.add(ground);
+const roadLen = START_Z - GOAL_Z + 12;
+const road = mesh(new THREE.PlaneGeometry(ROAD * 2 + 0.8, roadLen), TM(TEX.road), 0, 0.01, (START_Z + GOAL_Z) / 2);
+road.rotation.x = -Math.PI / 2; road.receiveShadow = true;
+scene.add(road);
+(() => {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) {
+    g.add(BOX(0.4, 0.14, roadLen, M(0xe8eef7), s * (ROAD + 0.6), 0.07, (START_Z + GOAL_Z) / 2));
+    for (let z = START_Z + 4; z > GOAL_Z - 2; z -= 1.3) {
+      const b = SPH(rnd(0.4, 0.8), snowM, s * rnd(3.6, 4.4), 0, z, 10); b.scale.y = rnd(0.35, 0.6); g.add(b);
+    }
+  }
+  for (let i = 0; i < 160; i++) {
+    const s = Math.random() < 0.5 ? -1 : 1, x = s * rnd(28, 80), z = rnd(GOAL_Z - 60, 60), sc = rnd(0.8, 2.2);
+    const c = CONE(1.3 * sc, 4 * sc, M(0x163a2a, { flatShading: true }), x, 2 * sc, z, 7); g.add(c);
+    const cs = CONE(0.6 * sc, 1.5 * sc, snowM, x, 3.4 * sc, z, 7); g.add(cs);
+  }
+  for (let i = 0; i < 14; i++) {
+    const s = i % 2 ? -1 : 1, h = SPH(40, M(0xc9d6ee), s * rnd(85, 120), -22, rnd(GOAL_Z - 40, 40), 16); h.scale.set(1.4, 1, 1.2); g.add(h);
+  }
+  scene.add(bake(g));
+})();
+
+const WALLS = [0x8a6f9e, 0x4f8f7a, 0xb07a4a, 0x5f7fb0, 0xb05a55, 0x7f9a46, 0xc9b28a];
+const ROOFS = [0x4a3358, 0x245244, 0x5e3f22, 0x2e3f63, 0x5e2a28, 0x3f5221, 0x6b4a2b];
+let hk = 0;
+for (let z = 0; z > GOAL_Z + 10; z -= 17) {
+  for (const s of [-1, 1]) {
+    if (s === 1 && z === -102) continue;
+    const k = (hk++) % WALLS.length;
+    const h = makeHouse({ wall: WALLS[k], roof: ROOFS[k], lit: Math.random() < 0.75, w: rnd(5.6, 6.6), h: rnd(3.1, 3.8), door: pick([0x7b2d26, 0x2e5d3a, 0x2b3f6b, 0x5a3a1a]) });
+    h.position.set(s * 11.8, 0, z + rnd(-1, 1));
+    h.rotation.y = -s * Math.PI / 2;
+    scene.add(h);
+  }
+}
+for (let z = 6; z > GOAL_Z + 4; z -= 17) {
+  for (const s of [-1, 1]) {
+    const t = makeTree(true); t.position.set(s * 6.4, 0, z - 8.5); t.rotation.y = rnd(0, 6); t.scale.setScalar(rnd(0.9, 1.2)); scene.add(t);
+  }
+}
+for (let z = 2, i = 0; z > GOAL_Z + 4; z -= 12, i++) {
+  const l = makeLamp(); l.position.set((i % 2 ? -1 : 1) * 3.75, 0, z); scene.add(l);
+}
+
+// 잘못 온 집 (길 시작, 현관이 길 쪽을 봄)
+const wrongHouse = makeHouse({ wall: 0x8a6f9e, roof: 0x4a3358, lit: false, w: 6.4, d: 6.5, h: 3.6 });
+wrongHouse.position.set(0, 0, START_Z + 1 + 3.25);
+wrongHouse.rotation.y = Math.PI;
+scene.add(wrongHouse);
+
+// 쌍둥이네 집 (별 장식 때문에 원래 집인 줄 착각하는 집)
+const twinHouse = makeHouse({ wall: 0xa83a2e, roof: 0x4a1a14, lit: false, w: 6.4, d: 6.5, h: 3.6, door: 0x2e1a10 });
+twinHouse.position.set(11.8, 0, -101);
+twinHouse.rotation.y = -Math.PI / 2;
+scene.add(twinHouse);
+const fakeStar = starMesh(0.9, new THREE.MeshBasicMaterial({ color: 0xffe066, fog: false }));
+fakeStar.position.set(11.8, 9.2, -101); fakeStar.rotation.y = -Math.PI / 2;
+scene.add(fakeStar);
+const fakeStarGlow = glowSprite(0xffd84d, 5, 0.7); fakeStarGlow.position.copy(fakeStar.position); scene.add(fakeStarGlow);
+
+// 원래 집 (길 끝)
+const goalHouse = makeHouse({ wall: 0xc0392b, roof: 0x7b1f16, lit: true, w: 6.6, d: 6.5, h: 3.8, door: 0x2e5d3a });
+goalHouse.scale.setScalar(1.3);
+goalHouse.position.set(0, 0, GOAL_Z - 4);
+scene.add(goalHouse);
+const goalSign = textSprite("★ 원래 집 ★", "#7b1f16", "#ffd84d", 5, 1.25);
+goalSign.position.set(0, 11.5, GOAL_Z - 1);
+scene.add(goalSign);
+const bigStar = starMesh(1.4, new THREE.MeshBasicMaterial({ color: 0xffd84d, fog: false }));
+bigStar.position.set(0, 14.5, GOAL_Z - 4);
+scene.add(bigStar);
+const bigStarGlow = glowSprite(0xffd84d, 9, 0.8); bigStarGlow.position.copy(bigStar.position); scene.add(bigStarGlow);
+const porch = new THREE.PointLight(0xffc070, 1.6, 16); porch.position.set(0, 3, GOAL_Z + 2); scene.add(porch);
+for (const s of [-1, 1]) { const t = makeTree(true); t.position.set(s * 5.8, 0, GOAL_Z - 1); t.scale.setScalar(1.25); scene.add(t); }
+
+// =====================================================
+//  장난감 친구(NPC)
+// =====================================================
+function npcFace(g, y, z, s = 1) {
+  const w = M(0xffffff, { roughness: 0.3 });
+  for (const x of [-0.08 * s, 0.08 * s]) {
+    const e = SPH(0.05 * s, w, x, y, z, 10); e.scale.z = 0.6; g.add(e);
+    g.add(SPH(0.03 * s, blackM, x, y, z + 0.03 * s, 8));
+  }
+  const m = TOR(0.05 * s, 0.012 * s, blackM, 0, y - 0.09 * s, z + 0.01, Math.PI); m.rotation.z = Math.PI; g.add(m);
+  for (const x of [-0.14 * s, 0.14 * s]) { const c = SPH(0.035 * s, M(0xff8a9a), x, y - 0.06 * s, z - 0.01, 8); c.scale.z = 0.4; g.add(c); }
+}
+function makeGiftNPC(color, ribbon) {
+  const g = new THREE.Group(), rb = M(ribbon, { roughness: 0.4, metalness: 0.2 });
+  g.add(BOX(0.7, 0.7, 0.7, M(color, { roughness: 0.6 }), 0, 0.42, 0));
+  g.add(BOX(0.72, 0.72, 0.14, rb, 0, 0.42, 0), BOX(0.14, 0.72, 0.72, rb, 0, 0.42, 0));
+  for (const s of [-1, 1]) { const l = TOR(0.12, 0.04, rb, s * 0.13, 0.86, 0); l.rotation.z = s * 0.5; g.add(l); }
+  g.add(SPH(0.06, rb, 0, 0.82, 0, 8));
+  g.add(BOX(0.16, 0.08, 0.2, rb, -0.18, 0.04, 0.05), BOX(0.16, 0.08, 0.2, rb, 0.18, 0.04, 0.05));
+  npcFace(g, 0.5, 0.37, 1.6);
+  return g;
+}
+function makeBear() {
+  const g = new THREE.Group(), fur = M(0xa0683a, { roughness: 1 }), light = M(0xe0b98a, { roughness: 1 });
+  const b = SPH(0.32, fur, 0, 0.38, 0, 16); b.scale.y = 1.1; g.add(b);
+  const be = SPH(0.2, light, 0, 0.36, 0.17, 12); be.scale.z = 0.6; g.add(be);
+  g.add(SPH(0.26, fur, 0, 0.86, 0, 16));
+  for (const s of [-1, 1]) {
+    g.add(SPH(0.09, fur, s * 0.19, 1.06, 0, 10), SPH(0.05, light, s * 0.19, 1.06, 0.05, 8));
+    const a = SPH(0.1, fur, s * 0.33, 0.5, 0.05, 10); a.scale.y = 1.6; g.add(a);
+    const l = SPH(0.12, fur, s * 0.16, 0.08, 0.12, 10); l.scale.z = 1.4; g.add(l);
+  }
+  const sn = SPH(0.1, light, 0, 0.8, 0.22, 10); sn.scale.z = 0.7; g.add(sn);
+  g.add(SPH(0.04, blackM, 0, 0.84, 0.29, 8));
+  for (const x of [-0.09, 0.09]) g.add(SPH(0.035, blackM, x, 0.93, 0.22, 8));
+  const bow = M(0xd50000);
+  g.add(BOX(0.12, 0.08, 0.06, bow, -0.08, 0.63, 0.24), BOX(0.12, 0.08, 0.06, bow, 0.08, 0.63, 0.24), SPH(0.04, bow, 0, 0.63, 0.26, 8));
+  return g;
+}
+function makeSoldier() {
+  const g = new THREE.Group(), blue = M(0x1e3a8a), red = M(0xc62828), skin = M(0xf5c9a6);
+  for (const s of [-1, 1]) {
+    g.add(BOX(0.13, 0.4, 0.15, blue, s * 0.09, 0.2, 0), BOX(0.15, 0.08, 0.2, blackM, s * 0.09, 0.04, 0.02));
+    g.add(BOX(0.1, 0.38, 0.12, red, s * 0.24, 0.65, 0), SPH(0.06, M(0xffffff), s * 0.24, 0.44, 0, 8));
+    g.add(SPH(0.07, goldM, s * 0.22, 0.85, 0, 8));
+  }
+  g.add(BOX(0.38, 0.45, 0.24, red, 0, 0.62, 0));
+  const belt = BOX(0.4, 0.06, 0.26, M(0xffffff), 0, 0.45, 0); g.add(belt);
+  for (let i = 0; i < 3; i++) g.add(SPH(0.025, goldM, 0, 0.55 + i * 0.1, 0.125, 6));
+  g.add(SPH(0.16, skin, 0, 1.0, 0, 14));
+  npcFace(g, 1.02, 0.15, 0.8);
+  g.add(SPH(0.04, M(0xff7d7d), 0, 0.99, 0.16, 8));
+  g.add(CYL(0.15, 0.15, 0.36, blackM, 0, 1.28, 0, 14), CYL(0.155, 0.155, 0.05, goldM, 0, 1.12, 0, 14));
+  g.add(SPH(0.05, goldM, 0, 1.3, 0.15, 8));
+  return g;
+}
+function makeRobot() {
+  const g = new THREE.Group(), metal = M(0x9aa6b8, { metalness: 0.7, roughness: 0.35 }), dark = M(0x4a5363, { metalness: 0.6, roughness: 0.4 });
+  for (const s of [-1, 1]) {
+    g.add(BOX(0.13, 0.36, 0.13, dark, s * 0.12, 0.18, 0), BOX(0.18, 0.08, 0.22, metal, s * 0.12, 0.04, 0.03));
+    g.add(BOX(0.09, 0.34, 0.09, dark, s * 0.31, 0.62, 0), SPH(0.07, metal, s * 0.31, 0.42, 0, 8));
+  }
+  g.add(BOX(0.48, 0.45, 0.32, metal, 0, 0.6, 0));
+  g.add(BOX(0.26, 0.18, 0.02, M(0x222a35), 0, 0.62, 0.165));
+  [0xff4d4d, 0xffd84d, 0x4dff88].forEach((c, i) => g.add(SPH(0.025, EM(c, 2), -0.07 + i * 0.07, 0.62, 0.18, 6)));
+  g.add(BOX(0.4, 0.32, 0.32, metal, 0, 1.03, 0));
+  for (const x of [-0.09, 0.09]) g.add(SPH(0.05, EM(0x40e0ff, 2), x, 1.06, 0.16, 10));
+  g.add(BOX(0.16, 0.03, 0.02, dark, 0, 0.95, 0.165));
+  g.add(CYL(0.012, 0.012, 0.2, dark, 0, 1.28, 0, 6), SPH(0.04, EM(0xff3030, 2), 0, 1.4, 0, 8));
+  return g;
+}
+function makePenguin() {
+  const g = new THREE.Group(), bk = M(0x1d2433, { roughness: 0.6 }), wh = M(0xffffff, { roughness: 0.7 }), or = M(0xff9800);
+  const b = SPH(0.3, bk, 0, 0.42, 0, 16); b.scale.set(1, 1.3, 0.9); g.add(b);
+  const be = SPH(0.24, wh, 0, 0.38, 0.1, 14); be.scale.set(1, 1.25, 0.8); g.add(be);
+  g.add(SPH(0.2, bk, 0, 0.92, 0, 14));
+  const f = SPH(0.15, wh, 0, 0.9, 0.08, 12); f.scale.z = 0.8; g.add(f);
+  for (const x of [-0.06, 0.06]) g.add(SPH(0.03, blackM, x, 0.95, 0.2, 8));
+  const bk2 = CONE(0.05, 0.14, or, 0, 0.88, 0.26, 8); bk2.rotation.x = Math.PI / 2; g.add(bk2);
+  for (const s of [-1, 1]) {
+    g.add(BOX(0.12, 0.04, 0.18, or, s * 0.1, 0.02, 0.1));
+    const w = SPH(0.08, bk, s * 0.3, 0.45, 0, 8); w.scale.set(0.4, 1.8, 1); w.rotation.z = s * 0.3; g.add(w);
+  }
+  const sc = TOR(0.17, 0.05, M(0xd50000), 0, 0.74, 0); sc.rotation.x = Math.PI / 2; g.add(sc);
+  const k = TOR(0.08, 0.02, goldM, 0, 0.5, -0.32); g.add(k);
+  return g;
+}
+const markerTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  g.fillStyle = "#ffd84d"; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill();
+  g.fillStyle = "#222"; g.font = "bold 44px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 32, 35);
+  return new THREE.CanvasTexture(c);
+})();
+function addNPC(list, solids, builder, x, z, name, emoji, text) {
+  const g = bake(builder());
+  g.position.set(x, 0, z);
+  const box = new THREE.Box3().setFromObject(g);
+  const mk = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTex, depthTest: false, transparent: true }));
+  mk.scale.set(0.3, 0.3, 1); mk.position.set(x, box.max.y + 0.3, z);
+  scene.add(g, mk);
+  list.push({ g, mk, name, emoji, text, top: box.max.y });
+  if (solids) solids.push({ x1: x - 0.35, x2: x + 0.35, y1: 0, y2: box.max.y, z1: z - 0.35, z2: z + 0.35 });
+}
+
+// =====================================================
+//  장애물 (가끔 하나씩)
+// =====================================================
+const hazards = [];
+function makeFence(z) {
+  const g = new THREE.Group(), cm = TM(TEX.candy), gr = M(0x2e9e4f, { roughness: 0.9 });
+  for (let x = -ROAD - 0.3; x <= ROAD + 0.4; x += 0.62) {
+    g.add(CYL(0.06, 0.06, 0.62, cm, x, 0.31, 0, 10));
+    g.add(TOR(0.12, 0.06, cm, x - 0.12, 0.62, 0, Math.PI));
+  }
+  for (const y of [0.25, 0.48]) { const r = CYL(0.04, 0.04, ROAD * 2 + 1, gr, 0, y, 0.06, 8); r.rotation.z = Math.PI / 2; g.add(r); }
+  for (let x = -ROAD + 0.4; x < ROAD; x += 1.5) g.add(BOX(0.22, 0.12, 0.06, M(0xd50000), x, 0.48, 0.12), SPH(0.04, goldM, x, 0.48, 0.15, 6));
+  for (let x = -ROAD; x <= ROAD; x += 0.8) { const s = SPH(0.3, snowM, x, 0, 0, 8); s.scale.y = 0.4; g.add(s); }
+  const o = bake(g); o.position.z = z; scene.add(o);
+  hazards.push({ boxes: () => [{ x1: -9, x2: 9, y1: 0, y2: 0.62, z1: z - 0.15, z2: z + 0.15 }], update() {}, reset() {} });
+}
+function makeGarland(z) {
+  const g = new THREE.Group(), cm = TM(TEX.candy), ev = M(0x1b6b34, { roughness: 1, flatShading: true });
+  for (const s of [-1, 1]) {
+    g.add(CYL(0.15, 0.15, 3.5, cm, s * (ROAD + 0.5), 1.75, 0, 12), SPH(0.2, goldM, s * (ROAD + 0.5), 3.6, 0, 10));
+    const sc = SPH(0.3, snowM, s * (ROAD + 0.5), 0, 0, 8); sc.scale.y = 0.5; g.add(sc);
+  }
+  for (let x = -ROAD - 0.5; x <= ROAD + 0.5; x += 0.22) {
+    const k = mesh(new THREE.IcosahedronGeometry(0.17, 0), ev, x, 3.35 + Math.sin(x * 3) * 0.04, 0); k.rotation.set(x, x * 2, 0); g.add(k);
+  }
+  for (let x = -ROAD; x <= ROAD; x += 1.35) g.add(BOX(0.3, 0.16, 0.08, M(0xd50000), x, 3.35, 0.2), SPH(0.06, goldM, x, 3.35, 0.24, 6));
+  const o = bake(g); o.position.z = z; scene.add(o);
+  const cur = new THREE.Group(), glows = [];
+  const tins = [M(0xffd54f, { metalness: 0.9, roughness: 0.25 }), M(0xe0e0e0, { metalness: 0.9, roughness: 0.2 }), M(0xe53935, { metalness: 0.8, roughness: 0.3 })];
+  let i = 0;
+  for (let x = -ROAD; x <= ROAD + 0.01; x += 0.17, i++) {
+    const L = 3.3 - 0.45;
+    cur.add(BOX(0.035, L, 0.035, tins[i % 3], x, -L / 2, 0));
+    const c = BULBS[i % BULBS.length];
+    cur.add(SPH(0.06, EM(c, 1.8), x, -L - 0.02, 0, 6));
+    glows.push([x, -L - 0.02, 0, c]);
+  }
+  const curtain = bake(cur);
+  curtain.add(glowPoints(glows, 0.5));
+  curtain.position.set(0, 3.3, z);
+  scene.add(curtain);
+  let t = 0;
+  hazards.push({
+    boxes: () => [{ x1: -9, x2: 9, y1: 0.42, y2: 3.5, z1: z - 0.15, z2: z + 0.15 }],
+    update(dt) { t += dt; curtain.rotation.x = Math.sin(t * 1.7) * 0.03; }, reset() {}
+  });
+}
+function makeSnowman() {
+  const g = new THREE.Group(), sm = M(0xf5f9ff, { roughness: 0.95 });
+  const b1 = SPH(0.55, sm, 0, 0.45, 0, 20); b1.scale.y = 0.85; g.add(b1);
+  g.add(SPH(0.4, sm, 0, 1.12, 0, 20), SPH(0.29, sm, 0, 1.65, 0, 20));
+  for (const x of [-0.1, 0.1]) g.add(SPH(0.04, blackM, x, 1.72, 0.25, 8));
+  for (let i = -2; i <= 2; i++) g.add(SPH(0.025, blackM, i * 0.055, 1.57 + i * i * 0.008, 0.27, 6));
+  const n = CONE(0.05, 0.3, M(0xff8c1a), 0, 1.65, 0.42, 8); n.rotation.x = Math.PI / 2; g.add(n);
+  for (const [y, z] of [[1.2, 0.39], [1.03, 0.4], [0.62, 0.5]]) g.add(SPH(0.045, blackM, 0, y, z, 8));
+  g.add(CYL(0.2, 0.22, 0.38, blackM, 0, 2.06, 0, 14), CYL(0.33, 0.33, 0.04, blackM, 0, 1.88, 0, 16), CYL(0.215, 0.215, 0.08, M(0xd50000), 0, 1.94, 0, 14));
+  const sc = TOR(0.29, 0.07, M(0xd50000), 0, 1.4, 0); sc.rotation.x = Math.PI / 2; g.add(sc);
+  const tail = BOX(0.14, 0.4, 0.05, M(0xd50000), 0.15, 1.2, 0.33); tail.rotation.z = 0.2; g.add(tail);
+  for (const s of [-1, 1]) {
+    const a = CYL(0.025, 0.03, 0.75, M(0x5b3a1e), s * 0.6, 1.35, 0, 6); a.rotation.z = -s * 1.0; g.add(a);
+    const t = CYL(0.015, 0.015, 0.2, M(0x5b3a1e), s * 0.85, 1.58, 0, 5); t.rotation.z = -s * 0.2; g.add(t);
+  }
+  return bake(g);
+}
+function makeSlidingSnowman(z) {
+  const ice = mesh(new THREE.PlaneGeometry(ROAD * 2 + 0.6, 3.4), M(0xbfe3ff, { roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.75 }), 0, 0.025, z);
+  ice.rotation.x = -Math.PI / 2; scene.add(ice);
+  const sm = makeSnowman(); sm.position.z = z; scene.add(sm);
+  let t = rnd(0, 3);
+  hazards.push({
+    boxes: () => [{ x1: sm.position.x - 0.55, x2: sm.position.x + 0.55, y1: 0, y2: 2.2, z1: z - 0.5, z2: z + 0.5 }],
+    update(dt) { t += dt; sm.position.x = Math.sin(t * 1.2) * 2.15; sm.rotation.z = -Math.cos(t * 1.2) * 0.08; }, reset() {}
+  });
+}
+function makeRoller(z0) {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) { const m = SPH(2.4, snowM, s * 4.6, 0, z0 - 1, 16); m.scale.y = 0.55; g.add(m); }
+  const back = SPH(3, snowM, 0, -0.6, z0 - 4.5, 16); back.scale.set(1.6, 0.6, 0.6); g.add(back);
+  for (let i = 0; i < 4; i++) g.add(SPH(0.3, snowM, -4 + i * 0.5, 1.2 + (i % 2) * 0.2, z0 - 1.4, 10));
+  scene.add(bake(g));
+  const ballM = TM(TEX.ball);
+  let balls = [], timer = 0.6;
+  hazards.push({
+    boxes: () => balls.map(b => ({ x1: b.position.x - 0.36, x2: b.position.x + 0.36, y1: 0, y2: 0.8, z1: b.position.z - 0.36, z2: b.position.z + 0.36 })),
+    update(dt, p) {
+      if (p.z < z0 + 26 && p.z > z0 + 0.5) {
+        timer -= dt;
+        if (timer <= 0) {
+          const b = SPH(0.42, ballM, pick([-1.8, 0, 1.8]), 0.42, z0, 18);
+          b.castShadow = true; scene.add(b); balls.push(b); timer = 2.1;
+        }
+      }
+      balls = balls.filter(b => {
+        b.position.z += 7.5 * dt; b.rotation.x += 7.5 * dt / 0.42;
+        if (b.position.z > z0 + 34) { scene.remove(b); return false; }
+        return true;
+      });
+    },
+    reset() { balls.forEach(b => scene.remove(b)); balls = []; timer = 0.6; }
+  });
+}
+function makeCannon(z0) {
+  const g = new THREE.Group(), wood = M(0x6d4423), red = M(0xc62828, { metalness: 0.3, roughness: 0.4 });
+  g.add(BOX(0.6, 0.35, 0.9, wood, 0, 0.38, 0));
+  for (const s of [-1, 1]) {
+    const w = CYL(0.32, 0.32, 0.08, wood, s * 0.36, 0.32, 0, 16); w.rotation.z = Math.PI / 2; g.add(w);
+    const hb = CYL(0.08, 0.08, 0.1, goldM, s * 0.4, 0.32, 0, 8); hb.rotation.z = Math.PI / 2; g.add(hb);
+  }
+  const br = CYL(0.14, 0.19, 1.0, red, 0, 0.62, 0.25, 16); br.rotation.x = Math.PI / 2 - 0.12; g.add(br);
+  for (const zz of [0, 0.4]) { const r = TOR(0.17, 0.03, goldM, 0, 0.62 + zz * 0.12, zz); g.add(r); }
+  for (let i = 0; i < 3; i++) g.add(SPH(0.16, snowM, -0.55 + (i % 2) * 0.2, 0.16 + (i === 2 ? 0.25 : 0), -0.3 + i * 0.15, 10));
+  const c = bake(g);
+  c.position.set(ROAD + 0.75, 0, z0); c.rotation.y = -0.5; scene.add(c);
+  const label = textSprite("눈 대포!", "#c62828", "#ffffff", 1.4, 0.35); label.position.set(ROAD + 0.75, 1.5, z0); scene.add(label);
+  let shots = [], timer = 0.8, kick = 0;
+  const muzzle = new THREE.Vector3();
+  hazards.push({
+    boxes: () => shots.map(s => ({ x1: s.m.position.x - 0.16, x2: s.m.position.x + 0.16, y1: 0.34, y2: 0.66, z1: s.m.position.z - 0.16, z2: s.m.position.z + 0.16 })),
+    update(dt, p) {
+      kick = Math.max(0, kick - dt * 3);
+      c.position.x = ROAD + 0.75 + kick * 0.15;
+      if (p.z > z0 + 1 && p.z < z0 + 30) {
+        timer -= dt;
+        if (timer <= 0) {
+          muzzle.set(c.position.x - 0.45, 0.5, z0 + 0.7);
+          const m = SPH(0.16, snowM, muzzle.x, 0.5, muzzle.z, 12);
+          const dir = new THREE.Vector3(p.x - muzzle.x, 0, p.z - muzzle.z).normalize().multiplyScalar(12);
+          scene.add(m); shots.push({ m, v: dir, life: 3 });
+          const puff = glowSprite(0xffffff, 1.2, 0.8); puff.position.copy(muzzle); scene.add(puff);
+          setTimeout(() => scene.remove(puff), 150);
+          timer = 1.7; kick = 1;
+        }
+      }
+      shots = shots.filter(s => {
+        s.m.position.addScaledVector(s.v, dt); s.life -= dt;
+        if (s.life <= 0) { scene.remove(s.m); return false; }
+        return true;
+      });
+    },
+    reset() { shots.forEach(s => scene.remove(s.m)); shots = []; timer = 0.8; }
+  });
+}
+
+// 길 위의 이야기와 장애물 배치
+const streetNPCs = [], streetSolids = [];
+addNPC(streetNPCs, streetSolids, makeSoldier, -2.2, -4, "장난감 병정", "💂", "안녕! 너 길을 잃었구나? 저 앞에 사탕 울타리가 있어. Space 로 점프해서 넘어가!");
+makeFence(-18);
+addNPC(streetNPCs, streetSolids, () => makeGiftNPC(0x2e9e4f, 0xffd54f), 2.2, -34, "옆집 선물", "🎁", "나도 옆집에 배달된 선물이야. 앞에 반짝이 장식줄이 낮게 늘어져 있어. C 를 누르고 웅크려서 밑으로 지나가!");
+makeGarland(-48);
+addNPC(streetNPCs, streetSolids, makeRobot, -2.2, -64, "로봇 장난감", "🤖", "삐빅! 앞쪽 얼음판에서 눈사람이 좌우로 미끄러지고 있다. 눈사람이 없는 쪽으로 재빨리 지나가라. 삐빅!");
+makeSlidingSnowman(-80);
+addNPC(streetNPCs, streetSolids, makePenguin, 2.2, -108, "펭귄 장난감", "🐧", "뒤뚱뒤뚱~ 저 눈 언덕에서 커다란 눈덩이가 굴러 내려와! 옆으로 피하거나 점프해!");
+makeRoller(-136);
+addNPC(streetNPCs, streetSolids, () => makeGiftNPC(0x1e88e5, 0xffffff), -2.2, -143, "파란 선물", "🎁", "조심해! 길가의 장난감 눈 대포가 눈덩이를 쏴. 눈덩이가 날아오면 C 로 웅크려!");
+makeCannon(-176);
+addNPC(streetNPCs, streetSolids, () => makeGiftNPC(0xc62828, 0x2e7d32), 2.2, -192, "빨간 선물", "🎁", "저 끝에 별이 반짝이는 빨간 집 보이지? 산타 할아버지가 말한 네 집이 바로 거기야! Shift 를 누르고 달려!");
+makeFence(-210);
+
+// =====================================================
+//  집 안(방) 만들기
+// =====================================================
+function buildRoom(kind, ox) {
+  const g = new THREE.Group(), solids = [], npcs = [], wins = [];
+  const warm = kind === "goal";
+  const wallM = TM(TEX.paper, warm ? 0xf3c9a0 : 0xb9c3e6);
+  const trim = M(0x5a3a22, { roughness: 0.6 });
+  const fl = mesh(new THREE.PlaneGeometry(RW * 2, RD * 2), TM(TEX.wood), 0, 0, 0); fl.rotation.x = -Math.PI / 2; g.add(fl);
+  g.add(BOX(RW * 2 + 0.6, 0.2, RD * 2 + 0.6, M(0xf3ead8), 0, RH + 0.1, 0));
+  for (let x = -RW + 1; x < RW; x += 2) g.add(BOX(0.18, 0.18, RD * 2, trim, x, RH - 0.09, 0));
+  g.add(BOX(RW * 2 + 0.6, RH, 0.3, wallM, 0, RH / 2, RD + 0.15));
+  for (const s of [-1, 1]) g.add(BOX(0.3, RH, RD * 2 + 0.6, wallM, s * (RW + 0.15), RH / 2, 0));
+  solids.push({ x1: -RW - 1, x2: RW + 1, y1: 0, y2: 9, z1: RD, z2: RD + 1 });
+  solids.push({ x1: -RW - 1, x2: -RW, y1: 0, y2: 9, z1: -RD - 1, z2: RD + 1 }, { x1: RW, x2: RW + 1, y1: 0, y2: 9, z1: -RD - 1, z2: RD + 1 });
+  // 앞벽과 문
+  const fz = -RD - 0.15;
+  g.add(BOX(RW - 0.5, RH, 0.3, wallM, -(RW + 0.5) / 2, RH / 2, fz), BOX(RW - 0.5, RH, 0.3, wallM, (RW + 0.5) / 2, RH / 2, fz));
+  g.add(BOX(1.0, RH - 0.38, 0.3, wallM, 0, 0.38 + (RH - 0.38) / 2, fz));
+  solids.push({ x1: -RW - 1, x2: -0.5, y1: 0, y2: 9, z1: -RD - 0.3, z2: -RD }, { x1: 0.5, x2: RW + 1, y1: 0, y2: 9, z1: -RD - 0.3, z2: -RD });
+  solids.push({ x1: -0.5, x2: 0.5, y1: kind === "wrong" ? 0.38 : 0, y2: 9, z1: -RD - 0.3, z2: -RD });
+  const dm = M(0x6d3b1f, { roughness: 0.6 }), dz = -RD + 0.04;
+  g.add(BOX(1.7, 2.45, 0.06, M(0xf2f2f2), 0, 1.22, dz - 0.01));
+  g.add(BOX(0.2, 2.2, 0.08, dm, -0.6, 1.1, dz + 0.02), BOX(0.2, 2.2, 0.08, dm, 0.6, 1.1, dz + 0.02));
+  g.add(BOX(1.0, 1.82, 0.08, dm, 0, 0.38 + 0.91, dz + 0.02));
+  g.add(SPH(0.06, goldM, 0.5, 1.15, dz + 0.1, 8));
+  g.add(TOR(0.28, 0.08, M(0x1f6b35, { roughness: 0.9 }), 0, 1.75, dz + 0.1));
+  let flap = null;
+  if (kind === "wrong") {
+    g.add(BOX(1.08, 0.06, 0.1, M(0x3e2414), 0, 0.41, dz + 0.04));
+    const lock = textSprite("🔒 잠김", "#3e2414", "#ffd84d", 0.9, 0.22); lock.position.set(0, 1.45, dz + 0.12); g.add(lock);
+    const cat = textSprite("🐱 고양이 문", "#ffffff", "#c62828", 0.9, 0.22); cat.position.set(0, 0.62, dz + 0.12); g.add(cat);
+    flap = new THREE.Group(); flap.position.set(0, 0.38, dz + 0.02);
+    flap.add(BOX(0.98, 0.36, 0.03, M(0x8d6e63, { roughness: 0.5 }), 0, -0.18, 0));
+    flap.userData.keep = true; g.add(flap);
+    g.add(BOX(3, 0.05, 2.4, snowM, 0, 0, -RD - 1.5));
+  } else {
+    g.add(BOX(1.0, 0.38, 0.08, dm, 0, 0.19, dz + 0.02));
+  }
+  for (const s of [-1, 1]) g.add(BOX(0.08, 0.2, RD * 2, trim, s * (RW - 0.04), 0.1, 0));
+  g.add(BOX(RW * 2, 0.2, 0.08, trim, 0, 0.1, RD - 0.04));
+  // 창문
+  for (const s of [-1, 1]) for (const z of [-3.5, 2.5]) addWindow(g, s * (RW - 0.03), 1.9, z, -s * Math.PI / 2, "night", null);
+  // 벽난로
+  const br = TM(TEX.brick), fzb = RD - 0.45;
+  g.add(BOX(0.65, 2.2, 0.9, br, -1.075, 1.1, fzb), BOX(0.65, 2.2, 0.9, br, 1.075, 1.1, fzb), BOX(2.8, 1.0, 0.9, br, 0, 1.7, fzb));
+  g.add(BOX(1.5, 1.2, 0.1, M(0x1a1310), 0, 0.6, RD - 0.05));
+  g.add(BOX(3.2, 0.12, 1.4, M(0x8a8a8a), 0, 0.06, RD - 0.7));
+  g.add(BOX(3.3, 0.15, 1.15, trim, 0, 2.27, fzb - 0.1));
+  for (const x of [-0.3, 0.3]) { const l = CYL(0.09, 0.09, 0.9, M(0x5b3a1e), x * 0.3, 0.25, RD - 0.4, 8); l.rotation.z = Math.PI / 2; l.rotation.y = x; g.add(l); }
+  solids.push({ x1: -1.6, x2: 1.6, y1: 0, y2: 9, z1: RD - 1.0, z2: RD });
+  [-0.9, 0, 0.9].forEach((x, i) => {
+    const c = [0xd50000, 0x2e7d32, 0xd50000][i];
+    g.add(BOX(0.25, 0.45, 0.1, M(c), x, 1.85, RD - 1.0), BOX(0.32, 0.16, 0.1, M(c), x + 0.05, 1.62, RD - 1.0), BOX(0.3, 0.13, 0.12, M(0xffffff), x, 2.08, RD - 1.0));
+  });
+  for (let x = -1.5; x <= 1.5; x += 0.18) g.add(SPH(0.09, M(0x1b6b34, { flatShading: true }), x, 2.4, RD - 1.0, 6));
+  for (const x of [-1.45, 1.45]) { g.add(CYL(0.05, 0.05, 0.3, M(0xfff8e1), x, 2.5, RD - 0.6, 8), SPH(0.04, EM(0xffb300, 2), x, 2.7, RD - 0.6, 6)); wins.push([x, 2.7, RD - 0.6, 0xffb340]); }
+  const clock = CYL(0.33, 0.33, 0.06, M(0xfafafa), 0, 3.15, RD - 0.03, 24); clock.rotation.x = Math.PI / 2; g.add(clock);
+  g.add(BOX(0.04, 0.22, 0.02, blackM, 0, 3.24, RD - 0.07), BOX(0.16, 0.03, 0.02, blackM, 0.07, 3.15, RD - 0.07));
+  // 불
+  const fire = new THREE.Group(); fire.position.set(0, 0.12, RD - 0.45); fire.userData.keep = true;
+  const fm = [EM(0xff5a00, 2), EM(0xff9800, 2), EM(0xffe066, 2)];
+  const flames = [];
+  for (let i = 0; i < 5; i++) {
+    const f = CONE(0.18 - i * 0.02, 0.6, fm[i % 3], -0.3 + i * 0.15, 0.3, (i % 2) * 0.1, 8);
+    fire.add(f); flames.push(f);
+  }
+  const fg = glowSprite(0xff8a30, 2.4, 0.7); fg.position.set(0, 0.4, 0); fire.add(fg);
+  g.add(fire);
+  const fireLight = new THREE.PointLight(0xff8a3a, warm ? 1.8 : 1.0, 11); fireLight.position.set(0, 0.9, RD - 1.6); g.add(fireLight);
+  if (!warm) fire.scale.setScalar(0.55);
+  // 천장 등
+  g.add(CYL(0.02, 0.02, 0.5, blackM, 0, RH - 0.25, 0, 6), CYL(0.35, 0.15, 0.25, M(0xf5e6c8, { emissive: 0xffe0a0, emissiveIntensity: 0.6 }), 0, RH - 0.55, 0, 16));
+  const lamp = new THREE.PointLight(0xffe2b8, warm ? 1.1 : 0.8, 18); lamp.position.set(0, RH - 0.8, 0); g.add(lamp);
+  // 러그
+  g.add(CYL(2.4, 2.4, 0.02, M(0x8b1e2d, { roughness: 1 }), 0.4, 0.01, 1.5, 32), CYL(1.9, 1.9, 0.025, M(0xd4a84b, { roughness: 1 }), 0.4, 0.012, 1.5, 32), CYL(1.75, 1.75, 0.03, M(0x8b1e2d, { roughness: 1 }), 0.4, 0.013, 1.5, 32));
+  // 소파
+  const fab = M(warm ? 0x2e7d32 : 0x5c6bc0, { roughness: 1 });
+  g.add(BOX(1.1, 0.45, 2.6, fab, 4.8, 0.22, 1.5), BOX(0.35, 0.95, 2.6, fab, 5.5, 0.48, 1.5));
+  for (const s of [-1, 1]) g.add(BOX(1.1, 0.65, 0.3, fab, 4.8, 0.33, 1.5 + s * 1.3));
+  g.add(BOX(0.25, 0.4, 0.4, M(0xd50000, { roughness: 1 }), 5.2, 0.6, 0.8), BOX(0.25, 0.4, 0.4, M(0xffffff, { roughness: 1 }), 5.2, 0.6, 2.2));
+  solids.push({ x1: 4.25, x2: 6, y1: 0, y2: 0.45, z1: 0.05, z2: 2.95 }, { x1: 5.3, x2: 6, y1: 0, y2: 1, z1: 0.05, z2: 2.95 });
+  // 탁자(밑으로 웅크려 지나갈 수 있음)
+  g.add(BOX(1.2, 0.08, 1.6, trim, 2.6, 0.45, 1.5));
+  for (const [x, z] of [[2.1, 0.8], [3.1, 0.8], [2.1, 2.2], [3.1, 2.2]]) g.add(BOX(0.08, 0.42, 0.08, trim, x, 0.21, z));
+  solids.push({ x1: 2.0, x2: 3.2, y1: 0.41, y2: 0.5, z1: 0.7, z2: 2.3 });
+  if (!warm) {
+    g.add(CYL(0.2, 0.2, 0.02, M(0xffffff), 2.4, 0.5, 1.3, 16));
+    for (let i = 0; i < 3; i++) g.add(CYL(0.06, 0.06, 0.02, M(0xb07a3a), 2.33 + i * 0.07, 0.52 + i * 0.015, 1.3, 10));
+    g.add(CYL(0.05, 0.05, 0.18, M(0xffffff, { roughness: 0.2 }), 2.8, 0.58, 1.6, 10));
+  }
+  // 트리와 선물
+  const tp = warm ? [-3.6, 3.6] : [-4.3, -4.6];
+  const tree = makeTree(true); tree.position.set(tp[0], 0, tp[1]); g.add(tree);
+  solids.push({ x1: tp[0] - 1.2, x2: tp[0] + 1.2, y1: 0, y2: 9, z1: tp[1] - 1.2, z2: tp[1] + 1.2 });
+  for (let i = 0; i < (warm ? 4 : 7); i++) {
+    const a = rnd(0, 6.28), r = rnd(1.0, 1.4), s = rnd(0.25, 0.5), c = pick([0xd50000, 0x1e88e5, 0xffc107, 0x8e24aa, 0x2e7d32]);
+    const x = tp[0] + Math.cos(a) * r, z = tp[1] + Math.sin(a) * r;
+    g.add(BOX(s, s, s, M(c, { roughness: 0.6 }), x, s / 2, z), BOX(s + 0.02, s + 0.02, 0.06, M(0xffffff), x, s / 2, z), BOX(0.06, s + 0.02, s + 0.02, M(0xffffff), x, s / 2, z));
+  }
+  // 액자
+  for (const [x, c] of [[-3, 0x3f51b5], [3, 0x2e7d32]]) {
+    g.add(BOX(1.1, 0.8, 0.05, trim, x, 2.6, RD - 0.03), BOX(0.9, 0.6, 0.06, M(c), x, 2.6, RD - 0.04));
+  }
+  // 장난감 블록 벽 (잘못 온 집)
+  if (kind === "wrong") {
+    const bc = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0xfb8c00, 0x8e24aa];
+    for (let x = -RW + 0.25, i = 0; x < RW; x += 0.5, i++) g.add(BOX(0.46, 0.46, 0.46, M(bc[i % 6], { roughness: 0.5 }), x, 0.23, -1.5));
+    for (let x = -RW + 0.5, i = 0; x < RW - 0.3; x += 1.5, i++) g.add(BOX(0.4, 0.4, 0.4, M(bc[(i + 2) % 6], { roughness: 0.5 }), x, 0.66, -1.5));
+    solids.push({ x1: -RW, x2: RW, y1: 0, y2: 0.46, z1: -1.75, z2: -1.25 });
+  }
+  const out = bake(g);
+  out.add(glowPoints(wins, 1.2));
+  out.position.x = ox;
+  scene.add(out);
+  solids.forEach(s => { s.x1 += ox; s.x2 += ox; });
+  return { out, solids, npcs, flap, flames, fireLight, tree: tp };
+}
+const roomA = buildRoom("wrong", ROOM_X);
+addNPC(roomA.npcs, roomA.solids, makeBear, ROOM_X - 2.4, 3.4, "곰돌이 인형", "🧸", "어? 굴뚝으로 떨어진 너… 이 집 선물이 아니구나! 현관문은 잠겨 있어. 장난감 블록은 Space 로 넘고, 문 아래 고양이 문으로 C 웅크려서 나가 봐!");
+addNPC(roomA.npcs, roomA.solids, () => makeGiftNPC(0xfdd835, 0xd50000), ROOM_X + 2.6, -3.8, "이 집 선물", "🎁", "나는 이 집 아이 선물이야. 네 집은 큰길 끝, 별이 반짝이는 빨간 집이래! 가는 길에 장난감 친구들이 도와줄 거야.");
+const roomB = buildRoom("goal", END_X);
+const endNPCs = [];
+addNPC(endNPCs, null, () => makeGiftNPC(0x1e88e5, 0xffd54f), END_X - 1.7, 2.4, "", "", "");
+addNPC(endNPCs, null, () => makeGiftNPC(0x8e24aa, 0xffffff), END_X - 3.1, 1.9, "", "", "");
+addNPC(endNPCs, null, makeSoldier, END_X - 0.6, 3.6, "", "", "");
+addNPC(endNPCs, null, makeBear, END_X - 4.6, 1.8, "", "", "");
+endNPCs.forEach(n => n.mk.visible = false);
+
+// =====================================================
+//  쌍둥이네 집 (두 번째로 잘못 들어간 집)
+// =====================================================
+const TWIN_X = 800, TW = 9, TS = 2; // TS: 집 크기 배율
+const twinFog = new THREE.Fog(0x070a14, 10, 50);
+TEX.sweater = makeTex(128, 128, (g, w, h) => {
+  g.fillStyle = "#c62828"; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#f5f5f5"; g.fillRect(0, 42, w, 5); g.fillRect(0, 84, w, 5);
+  for (let x = 10; x < w; x += 21) {
+    g.fillRect(x - 1, 56, 2, 18); g.fillRect(x - 9, 64, 18, 2);
+    g.save(); g.translate(x, 65); g.rotate(Math.PI / 4); g.fillRect(-1, -7, 2, 14); g.fillRect(-7, -1, 14, 2); g.restore();
+  }
+  for (let x = 0; x < w; x += 8) { g.fillRect(x, 24, 3, 3); g.fillRect(x + 4, 104, 3, 3); }
+}, 2, 1);
+TEX.argyle = makeTex(128, 128, (g, w, h) => {
+  g.fillStyle = "#a0a0a0"; g.fillRect(0, 0, w, h);
+  const d = (cx, cy, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(cx, cy - 32); g.lineTo(cx + 32, cy); g.lineTo(cx, cy + 32); g.lineTo(cx - 32, cy); g.fill(); };
+  d(32, 32, "#3a3a3a"); d(96, 96, "#3a3a3a"); d(96, 32, "#6d6d6d"); d(32, 96, "#6d6d6d");
+  g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 1.5;
+  for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + 128, 128); g.stroke(); g.beginPath(); g.moveTo(i * 64 + 128, 0); g.lineTo(i * 64, 128); g.stroke(); }
+}, 2, 1);
+TEX.drawing = makeTex(256, 128, (g, w, h) => {
+  g.fillStyle = "#fffdf5"; g.fillRect(0, 0, w, h);
+  g.lineWidth = 4; g.lineCap = "round";
+  const fig = (x, c) => { g.strokeStyle = c; g.beginPath(); g.arc(x, 38, 15, 0, 7); g.moveTo(x, 53); g.lineTo(x, 86); g.moveTo(x - 18, 64); g.lineTo(x + 18, 64); g.moveTo(x, 86); g.lineTo(x - 12, 112); g.moveTo(x, 86); g.lineTo(x + 12, 112); g.stroke(); };
+  fig(45, "#e53935"); fig(95, "#5d4037");
+  g.fillStyle = "#e53935"; g.font = "bold 24px 'Malgun Gothic', sans-serif"; g.fillText("우리는", 140, 50); g.fillText("쌍둥이!", 140, 84);
+  g.strokeStyle = "#1e88e5"; g.strokeRect(200, 92, 34, 26); g.beginPath(); g.moveTo(200, 92); g.lineTo(234, 118); g.stroke();
+}, 1, 1);
+TEX.calendar = makeTex(128, 160, (g, w, h) => {
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#c62828"; g.fillRect(0, 0, w, 30);
+  g.fillStyle = "#fff"; g.font = "bold 20px 'Malgun Gothic', sans-serif"; g.textAlign = "center"; g.fillText("12월", 64, 22);
+  g.fillStyle = "#555"; g.font = "13px sans-serif";
+  for (let d = 1; d <= 31; d++) { const c = (d - 1) % 7, r = Math.floor((d - 1) / 7); g.fillText(d, 12 + c * 17, 50 + r * 22); }
+  g.strokeStyle = "#d50000"; g.lineWidth = 3; g.beginPath(); g.arc(12 + 3 * 17, 46 + 3 * 22, 10, 0, 7); g.stroke();
+}, 1, 1);
+const alarmTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  g.fillStyle = "#ff1744"; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill();
+  g.fillStyle = "#fff"; g.font = "bold 44px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 32, 35);
+  return new THREE.CanvasTexture(c);
+})();
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff3c0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+
+function makeBunny() {
+  const g = new THREE.Group(), fur = M(0xf3e5f5, { roughness: 1 }), pink = M(0xf8bbd0, { roughness: 1 });
+  const b = SPH(0.28, fur, 0, 0.34, 0, 14); b.scale.y = 1.1; g.add(b);
+  g.add(SPH(0.24, fur, 0, 0.8, 0, 14));
+  for (const s of [-1, 1]) {
+    const rz = s > 0 ? -1.2 : 0.15;
+    const e = SPH(0.07, fur, s * 0.1 + (s > 0 ? 0.12 : 0), s > 0 ? 1.0 : 1.15, -0.02, 10); e.scale.y = 3.2; e.rotation.z = rz; g.add(e);
+    const ei = SPH(0.04, pink, e.position.x, e.position.y, 0.03, 8); ei.scale.y = 3; ei.rotation.z = rz; g.add(ei);
+    const a = SPH(0.08, fur, s * 0.27, 0.42, 0.06, 8); a.scale.y = 1.6; g.add(a);
+    const l = SPH(0.1, fur, s * 0.14, 0.08, 0.14, 8); l.scale.z = 1.5; g.add(l);
+  }
+  g.add(BOX(0.22, 0.05, 0.02, M(0xffffff), 0.12, 0.45, 0.3), BOX(0.05, 0.22, 0.02, M(0xffffff), 0.12, 0.45, 0.305));
+  npcFace(g, 0.82, 0.22, 0.9);
+  g.add(SPH(0.03, pink, 0, 0.8, 0.24, 8));
+  return g;
+}
+
+// 쌍둥이 아이 (여자아이: 빨간 스웨터, 남자아이: 흰 셔츠 + 회색 아가일 조끼, 둘 다 우는 얼굴)
+function makeKid(type) {
+  const girl = type === "girl", root = new THREE.Group();
+  const skin = M(0xf2c6a8, { roughness: 0.7 });
+  const hairM = M(girl ? 0xa87a4f : 0x6b4a2b, { roughness: 0.9 });
+  const pants = M(girl ? 0xd7d0c8 : 0x37474f, { roughness: 0.9 });
+  const shoe = M(girl ? 0xeeeeee : 0x212121, { roughness: 0.5 });
+  const sleeve = girl ? M(0xc62828, { roughness: 0.9 }) : M(0xf5f5f5, { roughness: 0.8 });
+  // 엎드린 몸통
+  const b = new THREE.Group();
+  const torso = CYL(0.2, 0.24, 0.62, girl ? TM(TEX.sweater) : M(0xf5f5f5, { roughness: 0.8 }), 0, 0.46, 0, 18); torso.rotation.x = Math.PI / 2; b.add(torso);
+  if (girl) b.add(TOR(0.13, 0.04, M(0xffffff), 0, 0.5, 0.31));
+  else {
+    const v = CYL(0.207, 0.247, 0.5, TM(TEX.argyle), 0, 0.46, -0.03, 18); v.rotation.x = Math.PI / 2; b.add(v);
+    for (const sx of [-1, 1]) { const cl = BOX(0.1, 0.09, 0.03, M(0xffffff), sx * 0.06, 0.58, 0.31); cl.rotation.z = sx * 0.4; b.add(cl); }
+  }
+  const hip = SPH(0.25, pants, 0, 0.44, -0.3, 14); hip.scale.set(1, 0.9, 1); b.add(hip);
+  b.add(CYL(0.08, 0.09, 0.12, skin, 0, 0.56, 0.36, 10));
+  root.add(bake(b));
+  // 머리와 우는 얼굴 + 머리 손전등
+  const h = new THREE.Group();
+  h.add(SPH(0.27, skin, 0, 0, 0, 20));
+  const dark = M(0x3a2a20);
+  for (const sx of [-1, 1]) {
+    h.add(SPH(0.06, skin, sx * 0.27, -0.02, 0, 8));
+    const eye = TOR(0.045, 0.014, dark, sx * 0.095, 0.03, 0.238, Math.PI); eye.rotation.x = -0.2; h.add(eye);
+    const br = BOX(0.1, 0.024, 0.02, hairM, sx * 0.1, 0.13, 0.24); br.rotation.z = -sx * 0.35; h.add(br);
+    const ch = SPH(0.07, M(0xff7b7b, { roughness: 0.8 }), sx * 0.15, -0.06, 0.19, 10); ch.scale.z = 0.4; h.add(ch);
+    const tear = SPH(0.024, M(0x9fd8ff, { roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.85 }), sx * 0.13, -0.04, 0.24, 8); tear.scale.y = 1.5; h.add(tear);
+  }
+  h.add(SPH(0.03, M(0xeab39a), 0, -0.01, 0.27, 8));
+  const mouth = SPH(0.085, M(0x5a1010, { roughness: 0.6 }), 0, -0.13, 0.215, 14); mouth.scale.set(1.35, 0.95, 0.45); h.add(mouth);
+  const tongue = SPH(0.045, M(0xff8a8a), 0, -0.17, 0.245, 10); tongue.scale.set(1.3, 0.6, 0.5); h.add(tongue);
+  h.add(BOX(0.09, 0.02, 0.02, M(0xffffff), 0, -0.08, 0.255));
+  const cap = mesh(new THREE.SphereGeometry(0.29, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hairM, 0, 0, -0.02); cap.rotation.x = -0.35; h.add(cap);
+  const back = SPH(0.27, hairM, 0, -0.03, -0.07, 16); back.scale.set(1.04, 0.95, 0.95); h.add(back);
+  if (girl) {
+    h.add(SPH(0.075, hairM, 0, 0.31, -0.03, 10), TOR(0.055, 0.016, M(0xff4f7b), 0, 0.27, -0.03));
+    for (const x of [-0.09, 0, 0.09]) { const bg = SPH(0.07, hairM, x, 0.2, 0.17, 8); bg.scale.set(1, 0.6, 0.6); h.add(bg); }
+  }
+  const band = TOR(0.285, 0.022, M(0x263238), 0, 0.12, 0); band.rotation.x = Math.PI / 2; h.add(band);
+  const lampC = CYL(0.05, 0.06, 0.08, M(0x455a64, { metalness: 0.5, roughness: 0.4 }), 0, 0.15, 0.27, 10); lampC.rotation.x = Math.PI / 2; h.add(lampC);
+  h.add(SPH(0.042, EM(0xfff3c0, 2.2), 0, 0.15, 0.31, 8));
+  const head = bake(h); head.position.set(0, 0.66, 0.5); head.rotation.x = -0.15; root.add(head);
+  // 팔(앞) · 다리(뒤) - 기어갈 때 번갈아 움직임
+  const legs = [], arms = [];
+  for (const sx of [-1, 1]) {
+    const ap = new THREE.Group(); ap.position.set(sx * 0.17, 0.5, 0.24);
+    const ag = new THREE.Group(); ag.add(SPH(0.07, sleeve, 0, 0, 0, 8), CYL(0.06, 0.055, 0.42, sleeve, 0, -0.21, 0, 10), SPH(0.06, skin, 0, -0.44, 0.03, 8));
+    ap.add(bake(ag)); root.add(ap); arms.push(ap);
+    const lp = new THREE.Group(); lp.position.set(sx * 0.13, 0.4, -0.36);
+    const lg = new THREE.Group(); lg.add(CYL(0.085, 0.08, 0.3, pants, 0, -0.15, 0, 10), BOX(0.13, 0.12, 0.34, pants, 0, -0.32, -0.17), BOX(0.14, 0.1, 0.12, shoe, 0, -0.3, -0.38));
+    lp.add(bake(lg)); root.add(lp); legs.push(lp);
+  }
+  // 손전등 빛 (머리에서)
+  const spot = new THREE.SpotLight(0xfff1c8, 2.4, 14, 0.5, 0.5, 1);
+  spot.position.set(0, 0.82, 0.82);
+  const tg = new THREE.Object3D(); tg.position.set(0, 0, 7);
+  root.add(spot, tg); spot.target = tg;
+  const bp = new THREE.Group(); bp.position.copy(spot.position); bp.rotation.x = 0.1;
+  const beam = mesh(new THREE.ConeGeometry(2.6, 6, 20, 1, true), beamMat, 0, 0, 3); beam.rotation.x = -Math.PI / 2;
+  bp.add(beam); root.add(bp);
+  const mk = new THREE.Sprite(new THREE.SpriteMaterial({ map: alarmTex, depthTest: false, transparent: true }));
+  mk.scale.set(0.4, 0.4, 1); mk.position.y = 1.3; mk.visible = false; root.add(mk);
+  return { root, legs, arms, head, mk };
+}
+
+const twin = (() => {
+  const g = new THREE.Group(), solids = [], hides = [], H = 4;
+  const wallM = TM(TEX.paper, 0x8f86a6), trim = M(0x3e2a1c, { roughness: 0.6 });
+  const fl = mesh(new THREE.PlaneGeometry(TW * 2, TW * 2), TM(TEX.wood, 0x8a7a70)); fl.rotation.x = -Math.PI / 2; g.add(fl);
+  g.add(BOX(TW * 2 + 0.6, 0.2, TW * 2 + 0.6, M(0xd9d2c5), 0, H + 0.1, 0));
+  const wall = (x1, x2, z1, z2) => { g.add(BOX(x2 - x1, H, z2 - z1, wallM, (x1 + x2) / 2, H / 2, (z1 + z2) / 2)); solids.push({ x1, x2, y1: 0, y2: 9, z1, z2 }); };
+  const solid = (x1, x2, y1, y2, z1, z2) => solids.push({ x1, x2, y1, y2, z1, z2 });
+  wall(-TW - 0.3, TW + 0.3, -TW - 0.3, -TW);
+  wall(-TW - 0.3, -TW, -TW, TW + 0.3); wall(TW, TW + 0.3, -TW, TW + 0.3);
+  wall(-TW, -0.8, TW, TW + 0.3); wall(0.8, TW, TW, TW + 0.3);
+  g.add(BOX(1.6, H - 2.4, 0.3, wallM, 0, 2.4 + (H - 2.4) / 2, TW + 0.15));
+  // 잠긴 현관문 + 비밀번호 키패드
+  g.add(BOX(1.6, 2.4, 0.12, M(0x4e2a14, { roughness: 0.6 }), 0, 1.2, TW + 0.05)); solid(-0.8, 0.8, 0, 9, TW, TW + 0.3);
+  g.add(SPH(0.06, goldM, -0.55, 1.1, TW - 0.05, 8));
+  g.add(BOX(0.24, 0.32, 0.05, M(0x263238), 1.1, 1.3, TW - 0.03), SPH(0.025, EM(0xff1744, 2), 1.1, 1.42, TW - 0.06, 6));
+  const ls = textSprite("🔒 열쇠 + 비밀번호", "#3e2414", "#ffd84d", 1.5, 0.37); ls.position.set(0, 2.7, TW - 0.15); g.add(ls);
+  g.add(BOX(1.4, 0.02, 0.9, M(0x6d4c41, { roughness: 1 }), 0, 0.01, TW - 0.7));
+  // 안쪽 벽
+  wall(-0.15, 0.15, -TW, -5); wall(-0.15, 0.15, -2.5, 2);
+  wall(3, 5, 2.35, 2.65); wall(6.8, TW, 2.35, 2.65);
+  // 달빛 창문
+  for (const z of [-6, 0, 5]) addWindow(g, -TW + 0.03, 1.9, z, Math.PI / 2, "night", null);
+  for (const z of [-6, 5]) addWindow(g, TW - 0.03, 1.9, z, -Math.PI / 2, "night", null);
+  for (const x of [-6.8, 5]) addWindow(g, x, 1.9, -TW + 0.03, 0, "night", null);
+  // --- 거실 ---
+  const fab = M(0x5d4037, { roughness: 1 });
+  g.add(BOX(1.3, 0.45, 3.0, fab, -8.25, 0.22, -3), BOX(0.4, 1.0, 3.0, fab, -8.7, 0.5, -3));
+  for (const z of [-4.5, -1.5]) g.add(BOX(1.3, 0.65, 0.3, fab, -8.25, 0.33, z));
+  solid(-9, -7.6, 0, 0.45, -4.65, -1.35); solid(-9, -8.5, 0, 1, -4.65, -1.35);
+  g.add(CYL(2.2, 2.2, 0.02, M(0x4a1c24, { roughness: 1 }), -5.5, 0.01, -2.8, 28));
+  g.add(BOX(1.6, 0.08, 1.6, trim, -5.5, 0.45, -2.8));
+  for (const [x, z] of [[-6.2, -3.5], [-4.8, -3.5], [-6.2, -2.1], [-4.8, -2.1]]) g.add(BOX(0.08, 0.42, 0.08, trim, x, 0.21, z));
+  solid(-6.3, -4.7, 0.41, 0.5, -3.6, -2.0); hides.push({ x1: -6.2, x2: -4.8, z1: -3.5, z2: -2.1 });
+  g.add(BOX(0.7, 0.5, 1.8, trim, -0.55, 0.25, -7), BOX(0.08, 0.9, 1.5, blackM, -0.3, 1.0, -7), BOX(0.02, 0.8, 1.4, EM(0x334477, 0.6), -0.35, 1.0, -7));
+  solid(-0.9, -0.15, 0, 0.5, -7.9, -6.1);
+  const tree = makeTree(true); tree.position.set(-7.5, 0, -7.5); g.add(tree); solid(-8.7, -6.3, 0, 9, -8.7, -6.3);
+  for (let i = 0; i < 9; i++) {
+    const p = BOX(rnd(0.3, 0.6), 0.01, rnd(0.3, 0.6), M(pick([0xd50000, 0x1e88e5, 0xffc107, 0x43a047])), -7.5 + rnd(-2.2, 2.2), 0.012 + i * 0.001, -7.5 + rnd(1.3, 2.5));
+    p.rotation.y = rnd(0, 3); g.add(p);
+  }
+  for (let i = 0; i < 3; i++) { const bx = BOX(0.4, 0.3, 0.4, M(0xb0a090), -5.8 + i * 0.8, 0.15, -5.0 - i * 0.4); bx.rotation.y = i; g.add(bx); }
+  const br = TM(TEX.brick);
+  g.add(BOX(0.6, 2.0, 0.8, br, -4.7, 1, -8.6), BOX(0.6, 2.0, 0.8, br, -2.3, 1, -8.6), BOX(3, 0.9, 0.8, br, -3.5, 1.55, -8.6));
+  g.add(BOX(1.8, 1.1, 0.1, M(0x0d0d0d), -3.5, 0.55, -8.95), BOX(3.3, 0.12, 1.0, trim, -3.5, 2.06, -8.55));
+  solid(-5, -2, 0, 9, -9, -8.2);
+  g.add(BOX(2.4, 2.2, 0.5, trim, -5, 1.1, 3.85));
+  for (const y of [0.35, 0.85, 1.35, 1.85]) for (let x = -6.1; x < -3.95;) {
+    const w = rnd(0.08, 0.15), hh = rnd(0.28, 0.4);
+    g.add(BOX(w, hh, 0.3, M(pick([0x8e24aa, 0x1e88e5, 0xd50000, 0x2e7d32, 0xffb300, 0x6d4c41])), x + w / 2, y + hh / 2 - 0.15, 3.55));
+    x += w + 0.01;
+  }
+  solid(-6.2, -3.8, 0, 2.2, 3.55, 4.1);
+  // --- 놀이방 ---
+  const tent = CONE(1.3, 2.2, M(0xffb74d, { side: THREE.DoubleSide, roughness: 0.9 }), 2.6, 1.1, -7.4, 4); tent.rotation.y = Math.PI / 4; g.add(tent);
+  const tent2 = CONE(0.6, 1.0, M(0xe53935, { side: THREE.DoubleSide, roughness: 0.9 }), 2.6, 1.72, -7.4, 4); tent2.rotation.y = Math.PI / 4; g.add(tent2);
+  g.add(CYL(0.02, 0.02, 0.6, trim, 2.6, 2.4, -7.4, 6), BOX(0.3, 0.18, 0.02, M(0x1e88e5), 2.75, 2.6, -7.4));
+  hides.push({ x1: 1.8, x2: 3.4, z1: -8.2, z2: -6.6 });
+  g.add(BOX(1.4, 0.6, 0.8, M(0x8d5524, { roughness: 0.7 }), 7.7, 0.3, -7.9), BOX(1.44, 0.08, 0.84, goldM, 7.7, 0.45, -7.9));
+  const lid = BOX(1.4, 0.06, 0.8, M(0x8d5524, { roughness: 0.7 }), 7.7, 0.85, -8.4); lid.rotation.x = -1.2; g.add(lid);
+  for (const [x, c] of [[7.3, 0xff4081], [7.7, 0x40c4ff], [8.1, 0xffeb3b]]) g.add(SPH(0.14, M(c), x, 0.62, -7.95, 10));
+  solid(7, 8.4, 0, 0.65, -8.3, -7.5);
+  for (const [x, z] of [[6.5, -2.9], [8.8, -2.9], [6.5, -1.1], [8.8, -1.1]]) g.add(CYL(0.06, 0.06, 2.3, trim, x, 1.15, z, 8));
+  g.add(BOX(2.3, 0.25, 1.8, M(0xffffff), 7.65, 0.45, -2), BOX(2.3, 0.1, 1.82, M(0xf48fb1), 7.65, 0.6, -2.0));
+  g.add(BOX(2.3, 0.25, 1.8, M(0xffffff), 7.65, 1.55, -2), BOX(2.3, 0.1, 1.82, M(0x64b5f6), 7.65, 1.7, -2.0));
+  g.add(BOX(0.5, 0.15, 0.9, M(0xffffff), 8.4, 0.72, -2), BOX(0.5, 0.15, 0.9, M(0xffffff), 8.4, 1.82, -2));
+  solid(6.4, 8.9, 0, 2.3, -3, -1);
+  g.add(BOX(0.25, 0.4, 0.7, M(0xffffff), 4.5, 0.55, -4.5), BOX(0.22, 0.3, 0.35, M(0xffffff), 4.5, 0.85, -4.8));
+  for (const s of [-1, 1]) { const rk = TOR(0.45, 0.04, M(0xd50000), 4.5 + s * 0.12, 0.45, -4.5, Math.PI); rk.rotation.set(0, Math.PI / 2, Math.PI); g.add(rk); }
+  solid(4.1, 4.9, 0, 0.9, -4.9, -4.1);
+  for (let i = 0; i < 12; i++) { const s = rnd(0.12, 0.22); const t = BOX(s, s, s, M(pick([0xe53935, 0x1e88e5, 0xfdd835, 0x43a047])), rnd(1, 6), s / 2, rnd(-6, 0.5)); t.rotation.y = rnd(0, 3); g.add(t); }
+  const draw = mesh(new THREE.PlaneGeometry(1.6, 0.8), TM(TEX.drawing), 0.17, 1.6, -7); draw.rotation.y = Math.PI / 2; g.add(draw);
+  // --- 부엌 ---
+  g.add(BOX(1.0, 2.0, 0.8, M(0xe0e0e0, { metalness: 0.3, roughness: 0.3 }), 8.4, 1, 3.1), BOX(0.04, 0.6, 0.04, M(0x9e9e9e), 7.88, 1.2, 3.35));
+  solid(7.9, 8.9, 0, 2, 2.7, 3.5);
+  g.add(BOX(0.9, 0.9, 5.4, M(0x6d4c41), 8.45, 0.45, 6.2), BOX(1.0, 0.06, 5.4, M(0xeeeeee, { roughness: 0.4 }), 8.45, 0.93, 6.2));
+  for (const z of [4.2, 5.6, 7.0, 8.4]) g.add(SPH(0.03, goldM, 7.98, 0.75, z, 6));
+  solid(8.0, 9, 0, 0.96, 3.5, 8.9);
+  const cal = mesh(new THREE.PlaneGeometry(0.6, 0.75), TM(TEX.calendar), 8.97, 1.85, 7.6); cal.rotation.y = -Math.PI / 2; g.add(cal);
+  g.add(BOX(1.6, 0.07, 1.6, trim, 5.2, 0.76, 6.2));
+  for (const [x, z] of [[4.5, 5.5], [5.9, 5.5], [4.5, 6.9], [5.9, 6.9]]) g.add(BOX(0.07, 0.73, 0.07, trim, x, 0.36, z));
+  solid(4.4, 6.0, 0.73, 0.8, 5.4, 7.0); hides.push({ x1: 4.5, x2: 5.9, z1: 5.5, z2: 6.9 });
+  for (const z of [4.95, 7.45]) { g.add(BOX(0.5, 0.06, 0.5, trim, 5.2, 0.45, z), BOX(0.5, 0.5, 0.06, trim, 5.2, 0.7, z + (z < 6 ? -0.22 : 0.22))); solid(4.95, 5.45, 0, 0.9, z - 0.25, z + 0.25); }
+  // --- 현관 ---
+  g.add(BOX(1.4, 1.0, 0.5, trim, 1.8, 0.5, 6.1)); solid(1.1, 2.5, 0, 1.0, 5.85, 6.35);
+  for (let i = 0; i < 3; i++) g.add(BOX(0.18, 0.1, 0.3, M(pick([0xd50000, 0x1e88e5, 0xffffff])), 1.3 + i * 0.4, 1.05, 6.1));
+  g.add(CYL(0.04, 0.04, 1.9, trim, -1.6, 0.95, 8.4, 8), CYL(0.25, 0.25, 0.04, trim, -1.6, 0.02, 8.4, 12));
+  g.add(BOX(0.4, 0.8, 0.2, M(0x1565c0, { roughness: 1 }), -1.45, 1.4, 8.45), BOX(0.35, 0.7, 0.2, M(0xc62828, { roughness: 1 }), -1.75, 1.45, 8.35));
+  solid(-1.85, -1.35, 0, 1.9, 8.15, 8.65);
+  g.add(CYL(0.02, 0.02, 0.5, blackM, 0, H - 0.25, 6, 6), CYL(0.3, 0.15, 0.22, M(0xf5e6c8, { emissive: 0xffe0a0, emissiveIntensity: 0.4 }), 0, H - 0.55, 6, 14));
+  const lamp = new THREE.PointLight(0xffd8a0, 0.9, 30); lamp.position.set(0, H - 0.8, 6); g.add(lamp);
+  const moonL = new THREE.PointLight(0x7f9cff, 1.5, 60); moonL.position.set(0, H - 0.4, -2); g.add(moonL);
+  g.scale.setScalar(TS);
+  const out = bake(g); out.position.x = TWIN_X; scene.add(out);
+  solids.forEach(s => { for (const k of ["x1", "x2", "y1", "y2", "z1", "z2"]) s[k] *= TS; s.x1 += TWIN_X; s.x2 += TWIN_X; });
+  hides.forEach(s => { for (const k of ["x1", "x2", "z1", "z2"]) s[k] *= TS; s.x1 += TWIN_X; s.x2 += TWIN_X; });
+  const W = ([x, z]) => [x * TS + TWIN_X, z * TS];
+  const girlW = [[-3, -6], [-7, -5], [-7, 0.5], [-7, 2.8], [-2, 2.8], [-3, 6.5], [-1.5, 0]].map(W);
+  const boyW = [[2, -4], [5, -7], [8, -5.8], [5.5, -2.5], [5.9, 1.5], [5.9, 4.0], [3.6, 4.0], [3.6, 8.3], [7.2, 8.3], [7.2, 4.2], [5.9, 1.5], [2, -0.5]].map(W);
+  const nodes = girlW.concat(boyW, [[-1.5, 5], [1.5, 4], [-4, 1], [1.5, -3.7], [-1.5, -3.7]].map(W));
+  return { solids, hides, lamp, npcs: [], nodes, girlW, boyW, kids: [], items: [], dropped: [], blockers: null };
+})();
+addNPC(twin.npcs, twin.solids, makeBunny, TWIN_X - 5.2, 14.0, "겁먹은 토끼 인형", "🐰", "쉿…! 여긴 쌍둥이네 집이야. 둘이 흩어져서 선물을 찾아 다니고, 찾으면 포장지를 다 뜯어 버려! 현관문은 🔑 열쇠와 🔢 비밀번호가 있어야 열려. 열쇠는 놀이방 장난감 상자 앞, 비밀번호는 부엌 어딘가에 있대.");
+addNPC(twin.npcs, twin.solids, makeSoldier, TWIN_X + 2.0, -2.0, "팔 빠진 장난감 병정", "💂", "나도 저 쌍둥이한테 당했어… 손전등 불빛에 들어가면 들켜! C 로 웅크리면 잘 안 보이고, 텐트나 탁자 밑에 웅크려 숨으면 절대 못 찾아. 들키면 Shift 로 달려서 도망쳐!");
+twin.blockers = twin.solids.filter(b => b.y1 < 0.5 && b.y2 >= 0.9);
+twin.kids = [["girl", twin.girlW], ["boy", twin.boyW]].map(([type, wps]) => {
+  const parts = makeKid(type); scene.add(parts.root);
+  return Object.assign(parts, { type, wps, x: 0, z: 0, yaw: 0, state: "patrol", wpi: 0, phase: 0, lostT: 0, searchT: 0, last: { x: 0, z: 0 }, detour: null, detourT: 0, stuckT: 0, cookie: null, eatT: 0 });
+});
+function makeItemMesh(kind) {
+  const g = new THREE.Group();
+  if (kind === "key") {
+    g.add(TOR(0.09, 0.03, goldM, 0, 0.12, 0), BOX(0.04, 0.26, 0.04, goldM, 0, -0.08, 0), BOX(0.09, 0.04, 0.04, goldM, 0.045, -0.18, 0), BOX(0.07, 0.04, 0.04, goldM, 0.035, -0.1, 0));
+  } else if (kind === "code") {
+    g.add(BOX(0.34, 0.26, 0.02, M(0xffffff), 0, 0, 0));
+    const s = textSprite("1225", "#ffffff", "#d50000", 0.34, 0.09); s.position.z = 0.03; g.add(s);
+  } else if (kind === "note") {
+    const r = CYL(0.06, 0.06, 0.3, M(0xfff3c4), 0, 0, 0, 10); r.rotation.z = Math.PI / 2; g.add(r);
+    const rb = TOR(0.065, 0.014, M(0xd50000), 0, 0, 0); rb.rotation.y = Math.PI / 2; g.add(rb);
+  } else {
+    g.add(CYL(0.13, 0.13, 0.04, M(0xc68642), 0, 0, 0, 16));
+    for (let i = 0; i < 5; i++) g.add(SPH(0.022, M(0x3e2723), rnd(-0.08, 0.08), 0.025, rnd(-0.08, 0.08), 6));
+  }
+  g.add(glowSprite(kind === "key" ? 0xffd84d : 0xffffff, 0.9, 0.55));
+  return g;
+}
+[
+  { kind: "key", x: 7.6, z: -6.9, y: 0.35 },
+  { kind: "code", x: 8.35, z: 6.2, y: 2.05 },
+  { kind: "note", x: -5.6, z: -6.0, y: 0.3, text: "📜 쌍둥이 그림일기: '누나는 거실, 나는 놀이방이랑 부엌을 찾을 거다! 손전등으로 비추면 다 보여!' → 손전등 불빛을 피하자!" },
+  { kind: "note", x: 4.0, z: 3.4, y: 0.3, text: "📜 엄마 메모: '쌍둥이는 쿠키를 보면 정신없이 먹어요.' → 🍪 쿠키를 E 로 내려놓으면 아이들을 따돌릴 수 있어!" },
+  { kind: "cookie", x: -3.2, z: 0.8, y: 0.2 },
+  { kind: "cookie", x: 6.9, z: 5.9, y: 0.2 },
+].forEach(it => { it.x = it.x * TS + TWIN_X; it.z *= TS; it.m = makeItemMesh(it.kind); it.m.position.set(it.x, it.y, it.z); it.taken = false; twin.items.push(it); });
+
+// =====================================================
+//  산타와 썰매
+// =====================================================
+const sleigh = new THREE.Group();
+const santaHead = new THREE.Group();
+const santaBody = new THREE.Group();
+const deer = [];
+(() => {
+  const red = M(0xc62828, { roughness: 0.6 }), wh = M(0xffffff, { roughness: 1 }), skin = M(0xf5c9a6);
+  const body = new THREE.Group();
+  body.add(BOX(1.8, 0.55, 3.0, red, 0, 0.45, 0));
+  body.add(BOX(0.12, 0.14, 3.1, goldM, -0.9, 0.78, 0), BOX(0.12, 0.14, 3.1, goldM, 0.9, 0.78, 0), BOX(1.9, 0.14, 0.12, goldM, 0, 0.78, 1.5));
+  body.add(BOX(1.6, 0.04, 2.8, M(0x7a1515, { roughness: 1 }), 0, 0.74, 0));
+  body.add(BOX(1.8, 0.7, 0.3, red, 0, 0.95, -1.35), BOX(1.6, 0.06, 0.32, goldM, 0, 1.3, -1.35));
+  const scroll = TOR(0.45, 0.08, goldM, 0, 0.75, -1.6, Math.PI); scroll.rotation.y = Math.PI / 2; body.add(scroll);
+  for (const s of [-1, 1]) {
+    body.add(CYL(0.05, 0.05, 3.6, goldM, s * 0.75, 0, 0, 8));
+    body.children[body.children.length - 1].rotation.x = Math.PI / 2;
+    const c = TOR(0.3, 0.05, goldM, s * 0.75, 0.3, -1.8, Math.PI); c.rotation.y = Math.PI / 2; c.rotation.z = Math.PI / 2; body.add(c);
+  }
+  body.add(SPH(0.32, M(0x8d6e63, { roughness: 1 }), 0.62, 0.95, 1.2, 14));
+  [[0xe53935, -0.6, 1.2], [0x43a047, 0.6, 0.3], [0x1e88e5, -0.6, 0.5]].forEach(([c, x, z]) => {
+    body.add(BOX(0.36, 0.36, 0.36, M(c), x, 0.9, z), BOX(0.38, 0.38, 0.07, M(0xffffff), x, 0.9, z));
+  });
+  sleigh.add(bake(body));
+  // 산타 몸
+  santaBody.add(CYL(0.42, 0.52, 0.95, red, 0, 0.95, 0, 18));
+  const tr = TOR(0.5, 0.07, wh, 0, 0.5, 0); tr.rotation.x = Math.PI / 2; santaBody.add(tr);
+  santaBody.add(CYL(0.47, 0.47, 0.12, blackM, 0, 0.82, 0, 18), BOX(0.18, 0.14, 0.05, goldM, 0, 0.82, -0.47));
+  for (const s of [-1, 1]) {
+    santaBody.add(SPH(0.16, red, s * 0.45, 1.3, 0, 10));
+    const a = CYL(0.1, 0.12, 0.6, red, s * 0.42, 1.12, -0.25, 10); a.rotation.x = 1.1; santaBody.add(a);
+    santaBody.add(SPH(0.09, blackM, s * 0.38, 0.95, -0.5, 8));
+  }
+  const sb = bake(santaBody); santaBody.clear(); santaBody.add(...sb.children);
+  santaBody.position.z = -0.4;
+  // 산타 얼굴 (앞쪽 = -z)
+  const h = new THREE.Group();
+  h.add(SPH(0.27, skin, 0, 0, 0, 18));
+  for (const s of [-1, 1]) {
+    h.add(SPH(0.065, M(0xf28b8b), s * 0.14, -0.04, -0.2, 8));
+    const ew = SPH(0.048, M(0xffffff, { roughness: 0.3 }), s * 0.09, 0.06, -0.225, 10); ew.scale.z = 0.6; h.add(ew);
+    h.add(SPH(0.027, blackM, s * 0.09, 0.06, -0.255, 8));
+    const eb = BOX(0.13, 0.04, 0.05, wh, s * 0.1, 0.14, -0.22); eb.rotation.z = -s * 0.25; h.add(eb);
+    const g = TOR(0.055, 0.01, goldM, s * 0.09, 0.06, -0.265); h.add(g);
+    const mu = SPH(0.09, wh, s * 0.085, -0.09, -0.235, 10); mu.scale.set(1.5, 0.6, 0.7); mu.rotation.z = s * 0.35; h.add(mu);
+  }
+  h.add(SPH(0.065, M(0xe8988a), 0, -0.01, -0.27, 10));
+  h.add(BOX(0.06, 0.015, 0.02, goldM, 0, 0.06, -0.27));
+  const beard = SPH(0.27, wh, 0, -0.2, -0.1, 16); beard.scale.set(1.05, 1.15, 0.85); h.add(beard);
+  const hair = SPH(0.22, wh, 0, -0.02, 0.1, 12); hair.scale.set(1.15, 0.9, 0.9); h.add(hair);
+  const band = TOR(0.255, 0.065, wh, 0, 0.17, 0); band.rotation.x = Math.PI / 2; h.add(band);
+  const hat = CONE(0.25, 0.55, red, 0, 0.42, 0.06, 16); hat.rotation.x = 0.4; h.add(hat);
+  h.add(SPH(0.08, wh, 0, 0.63, 0.22, 10));
+  santaHead.add(bake(h));
+  santaHead.position.set(0, 1.62, 0);
+  santaBody.add(santaHead);
+  sleigh.add(santaBody);
+  // 순록
+  [-3.8, -6.3].forEach((z, idx) => {
+    const d = new THREE.Group(), br = M(0x8d5a3b, { roughness: 0.9 }), lb = M(0xd7b48a, { roughness: 0.9 }), ant = M(0xd7ccc8);
+    const bd = CYL(0.28, 0.3, 1.2, br, 0, 0.95, 0, 12); bd.rotation.x = Math.PI / 2; d.add(bd);
+    const bl = SPH(0.24, lb, 0, 0.85, -0.1, 10); bl.scale.set(0.9, 0.7, 1.8); d.add(bl);
+    for (const [x, zz] of [[-0.15, -0.45], [0.15, -0.45], [-0.15, 0.45], [0.15, 0.45]]) d.add(CYL(0.06, 0.05, 0.75, br, x, 0.4, zz, 6), BOX(0.09, 0.08, 0.12, blackM, x, 0.04, zz));
+    const nk = CYL(0.13, 0.16, 0.6, br, 0, 1.3, -0.6, 10); nk.rotation.x = -0.5; d.add(nk);
+    d.add(SPH(0.18, br, 0, 1.58, -0.8, 12));
+    const mz = SPH(0.11, lb, 0, 1.52, -0.97, 10); mz.scale.z = 1.3; d.add(mz);
+    for (const s of [-1, 1]) {
+      d.add(SPH(0.03, blackM, s * 0.1, 1.64, -0.94, 6));
+      const e = SPH(0.06, br, s * 0.17, 1.7, -0.72, 6); e.scale.set(0.5, 1, 1.4); d.add(e);
+      const a1 = CYL(0.02, 0.025, 0.4, ant, s * 0.12, 1.88, -0.7, 5); a1.rotation.z = -s * 0.4; d.add(a1);
+      const a2 = CYL(0.015, 0.02, 0.2, ant, s * 0.24, 2.0, -0.78, 5); a2.rotation.x = -0.6; d.add(a2);
+    }
+    d.add(SPH(0.07, M(0xffffff), 0, 1.15, 0.62, 8));
+    const harness = TOR(0.3, 0.04, M(0xc62828), 0, 0.95, -0.3); harness.rotation.y = Math.PI / 2; d.add(harness);
+    for (const s of [-1, 1]) d.add(SPH(0.05, goldM, s * 0.3, 0.9, -0.3, 8));
+    const out = bake(d);
+    if (idx === 1) {
+      out.add(SPH(0.07, EM(0xff1744, 2.5), 0, 1.52, -1.12, 10));
+      const ng = glowSprite(0xff3355, 0.8, 0.9); ng.position.set(0, 1.52, -1.15); out.add(ng);
+    }
+    out.position.z = z;
+    deer.push(out);
+    sleigh.add(out);
+  });
+  const reinM = new THREE.LineBasicMaterial({ color: 0xffc107 });
+  for (const s of [-1, 1]) {
+    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(s * 0.38, 0.95, -0.9), new THREE.Vector3(s * 0.2, 0.95, -3.4), new THREE.Vector3(s * 0.2, 0.95, -6)]);
+    sleigh.add(new THREE.Line(geo, reinM));
+  }
+  const lg = glowSprite(0xffd27a, 1.2, 0.8); lg.position.set(0.85, 1.2, -1.4); sleigh.add(lg);
+})();
+scene.add(sleigh);
+
+const windLines = [];
+const windMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, fog: false });
+for (let i = 0; i < 45; i++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.015, 0.015), windMat);
+  m.userData = { ox: rnd(-7, 7), oy: rnd(-1.5, 1.5), oz: rnd(-1.5, -6), sp: rnd(12, 22) };
+  m.visible = false; scene.add(m); windLines.push(m);
+}
+
+// =====================================================
+//  내리는 눈
+// =====================================================
+const FLAKES = 1800, flakePos = new Float32Array(FLAKES * 3);
+for (let i = 0; i < FLAKES; i++) { flakePos[i * 3] = rnd(-30, 30); flakePos[i * 3 + 1] = rnd(0, 40); flakePos[i * 3 + 2] = rnd(-30, 30); }
+const flakeGeo = new THREE.BufferGeometry();
+flakeGeo.setAttribute("position", new THREE.BufferAttribute(flakePos, 3));
+const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, map: glowTex, transparent: true, depthWrite: false }));
+scene.add(flakes);
+function updateSnow(dt, t) {
+  const c = camera.position;
+  for (let i = 0; i < FLAKES; i++) {
+    let x = flakePos[i * 3] + Math.sin(t + i) * 0.3 * dt, y = flakePos[i * 3 + 1] - 1.4 * dt, z = flakePos[i * 3 + 2];
+    if (y < 0) y += 40;
+    if (x - c.x > 30) x -= 60; else if (x - c.x < -30) x += 60;
+    if (z - c.z > 30) z -= 60; else if (z - c.z < -30) z += 60;
+    flakePos[i * 3] = x; flakePos[i * 3 + 1] = y; flakePos[i * 3 + 2] = z;
+  }
+  flakes.position.y = Math.floor((c.y - 5) / 40) * 40;
+  flakeGeo.attributes.position.needsUpdate = true;
+}
+
+// =====================================================
+//  입력
+// =====================================================
+const keys = { fwd: false, back: false, left: false, right: false, turnL: false, turnR: false, run: false, jump: false, crouch: false, drop: false };
+const keyMap = {
+  ArrowUp: "fwd", KeyW: "fwd", ArrowDown: "back", KeyS: "back", ArrowLeft: "turnL", KeyA: "left",
+  ArrowRight: "turnR", KeyD: "right", ShiftLeft: "run", ShiftRight: "run", Space: "jump", KeyC: "crouch", KeyE: "drop"
+};
+document.addEventListener("keydown", e => {
+  if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
+  if (e.code === "Enter") pressEnter();
+});
+document.addEventListener("keyup", e => { if (keyMap[e.code]) { keys[keyMap[e.code]] = false; e.preventDefault(); } });
+document.querySelectorAll(".touch button").forEach(btn => {
+  const k = btn.dataset.key;
+  btn.addEventListener("pointerdown", e => { e.preventDefault(); keys[k] = true; });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, e => { e.preventDefault(); keys[k] = false; }));
+});
+wrap.addEventListener("pointerdown", pressEnter);
+// 마우스로 둘러보기 (화면을 클릭하면 시작, Esc 로 해제)
+let mouseLocked = false;
+canvas.addEventListener("click", () => { if (state === "play" && canvas.requestPointerLock) canvas.requestPointerLock(); });
+document.addEventListener("pointerlockchange", () => { mouseLocked = document.pointerLockElement === canvas; });
+document.addEventListener("mousemove", e => {
+  if (!mouseLocked || state !== "play" || !player) return;
+  player.yaw -= e.movementX * 0.0025;
+  player.pitch = clamp(player.pitch - e.movementY * 0.0025, -1.2, 1.2);
+});
+
+// =====================================================
+//  화면 글자
+// =====================================================
+let subTimer = 0;
+function setSub(t, hold = 0) { $("subtitle").style.display = t ? "block" : "none"; if ($("subtitle").textContent !== t) $("subtitle").textContent = t; subTimer = hold; }
+function showMsg(html) { $("msg").innerHTML = html; $("msg").style.display = html ? "flex" : "none"; if (html && document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); }
+function setLids(open) { const h = (1 - open) * 52 + "%"; $("lidT").style.height = h; $("lidB").style.height = h; }
+function setBlur(px) { canvas.style.filter = px > 0.2 ? `blur(${px}px)` : ""; }
+function setFade(a) { $("fade").style.opacity = a; }
+
+// =====================================================
+//  상태
+// =====================================================
+let state = "intro", area = "sky", stateT = 0, clockT = 0;
+let player = null, lives = 3, time = 0;
+let trans = null, fallFrom = null, chimneyPos = new THREE.Vector3();
+let dlgNpc = null, dlgChars = 0;
+let twinDone = false, twinGrace = 0, lockMsgT = 0, dropHeld = false;
+const inv = { key: false, code: false, notes: 0, cookie: 0 };
+
+function setArea(a) {
+  area = a;
+  const inside = a === "room" || a === "end" || a === "twin";
+  scene.fog = a === "twin" ? twinFog : inside ? roomFog : streetFog;
+  hemi.intensity = a === "twin" ? 0.5 : inside ? 0.45 : 0.9;
+  moon.intensity = inside ? 0 : 0.85;
+  flakes.visible = !inside;
+  sky.visible = !inside;
+  $("vig").style.opacity = 0;
+}
+function newPlayer(x, z, yaw = 0) { return { x, y: 0, z, yaw, pitch: 0, vy: 0, h: 0.6, onGround: true, crouch: false, hurt: 0, bob: 0 }; }
+function playHUD() {
+  $("hud").style.display = "flex"; $("skip").style.display = "none"; $("dialog").style.display = "none";
+  dlgNpc = null; showMsg(""); setLids(1); setBlur(0); canvas.style.opacity = 1;
+}
+
+function startIntro() {
+  state = "intro"; stateT = 0; fallFrom = null; twinDone = false;
+  setArea("sky");
+  sleigh.visible = true; sleigh.position.set(0, 22, 98);
+  santaHead.rotation.set(0, 0, 0); santaBody.rotation.set(0, 0, 0);
+  $("hud").style.display = "none"; $("skip").style.display = "block"; $("dialog").style.display = "none";
+  showMsg(""); setLids(1); setBlur(0); setFade(0);
+  wrongHouse.updateMatrixWorld(true);
+  wrongHouse.userData.chimney.getWorldPosition(chimneyPos);
+}
+function startRoom() {
+  state = "play"; stateT = 0;
+  setArea("room");
+  sleigh.visible = false; windLines.forEach(w => w.visible = false);
+  player = newPlayer(ROOM_X, RD - 2.0);
+  lives = 3; time = 0; setFade(0); playHUD();
+  setSub("밖으로 나가야 해! 화면을 클릭하면 마우스로 둘러볼 수 있어. 장난감 친구에게 다가가 봐.", 4.5);
+}
+function startStreet(from) {
+  state = "play"; stateT = 0;
+  setArea("street");
+  player = newPlayer(0, from === "B" ? -103 : START_Z);
+  lives = 3;
+  hazards.forEach(h => h.reset());
+  playHUD();
+  setSub(from === "B" ? "휴, 탈출했다! 그 집은 별 장식만 달린 엉뚱한 집이었어… 진짜 원래 집은 길 끝에 있어!" : "탈출 성공! 이제 별이 반짝이는 원래 집으로 가자! ★", 4);
+}
+function startEnterB() { state = "enterB"; stateT = 0; $("dialog").style.display = "none"; dlgNpc = null; }
+function startTwin(withIntro) {
+  setArea("twin");
+  resetTwin();
+  player = newPlayer(TWIN_X + 7.0, 14.6, 0.35);
+  lives = 3; playHUD();
+  if (withIntro) {
+    state = "twinIntro"; stateT = 0;
+    $("hud").style.display = "none"; $("skip").style.display = "block";
+  } else {
+    state = "play"; stateT = 0; setFade(0);
+    kidsToPatrol(); twinGrace = 2.5;
+    setSub("들키지 말고 🔑 열쇠와 🔢 비밀번호를 찾자!", 3);
+  }
+}
+function startEnding() {
+  state = "ending"; stateT = 0;
+  setArea("end");
+  $("skip").style.display = "none"; canvas.style.opacity = 1;
+  $("hud").style.display = "none"; $("dialog").style.display = "none"; dlgNpc = null;
+}
+function goTransition(fn) { trans = { t: 0, fn, done: false }; state = "trans"; }
+
+function pressEnter() {
+  if (state === "intro") startRoom();
+  else if (state === "twinIntro") startTwin(false);
+  else if (state === "win") startIntro();
+  else if (state === "over") { if (area === "twin") startTwin(false); else startStreet(twinDone ? "B" : "A"); }
+}
+
+// =====================================================
+//  오프닝 (썰매 → 바람 → 굴뚝 → 눈 뜨기)
+// =====================================================
+const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpE = new THREE.Euler(0, 0, 0, "YXZ");
+const lookObj = new THREE.Object3D();
+function updateIntro(dt) {
+  stateT += dt;
+  const t = stateT;
+  sleigh.position.z -= 14 * dt;
+  sleigh.position.y = 22 + Math.sin(t * 1.5) * 0.3;
+  deer.forEach((d, i) => d.position.y = Math.sin(t * 7 + i) * 0.12);
+
+  if (t < 7.6) {
+    const p = sleigh.position;
+    camera.position.set(p.x, p.y + 1.75, p.z + 2.6);
+    camera.lookAt(p.x, p.y + 1.2, p.z - 6);
+    // 산타가 뒤돌아봄
+    let look = 0;
+    if (t > 3 && t < 6.4) look = t < 3.8 ? ease((t - 3) / 0.8) : t < 5.6 ? 1 : 1 - ease((t - 5.6) / 0.8);
+    santaHead.rotation.y = look * Math.PI * 0.95;
+    santaHead.rotation.x = -look * 0.1;
+    santaBody.rotation.y = look * 0.35;
+    if (t < 3) setSub("🎅 크리스마스 이브! 나는 산타 할아버지 썰매에 실린 선물 상자야.");
+    else if (t < 6) setSub("🎅 산타: 호호호! 꼭 붙어 있으렴. 너는 별이 반짝이는 빨간 집에 갈 선물이란다!");
+    else {
+      setSub("휘이이잉~!! 갑자기 세찬 바람이 불어왔다!");
+      const s = (t - 6) * 0.1;
+      camera.position.x += rnd(-1, 1) * s; camera.position.y += rnd(-1, 1) * s;
+      camera.rotation.z += Math.sin(t * 22) * s * 2;
+      windLines.forEach(w => {
+        w.visible = true;
+        w.userData.ox -= w.userData.sp * dt;
+        if (w.userData.ox < -7) w.userData.ox = 7;
+        w.position.set(camera.position.x + w.userData.ox, camera.position.y + w.userData.oy, camera.position.z + w.userData.oz);
+      });
+    }
+  } else if (t < 10.6) {
+    if (!fallFrom) fallFrom = camera.position.clone();
+    windLines.forEach(w => w.visible = false);
+    const u = (t - 7.6) / 3, top = chimneyPos.clone().add(new THREE.Vector3(0, 1.6, 0));
+    camera.position.set(
+      fallFrom.x + (top.x - fallFrom.x) * ease(u) + Math.sin(u * Math.PI) * 6,
+      fallFrom.y + (top.y - fallFrom.y) * u + Math.sin(u * Math.PI) * 3,
+      fallFrom.z + (top.z - fallFrom.z) * ease(u)
+    );
+    tmpE.set(Math.sin(u * 23) * 1.4, u * 9, Math.sin(u * 17) * 1.6);
+    tmpQ.setFromEuler(tmpE);
+    lookObj.position.copy(camera.position); lookObj.up.set(0, 0, -1); lookObj.lookAt(chimneyPos);
+    lookObj.rotateY(Math.PI);
+    tmpQ2.copy(lookObj.quaternion);
+    camera.quaternion.copy(tmpQ).slerp(tmpQ2, clamp((u - 0.55) / 0.35, 0, 1));
+    setSub(u < 0.55 ? "으아아악~!! 썰매에서 떨어진다!!" : "산타 할아버지~! …어, 저건 굴뚝?!");
+  } else if (t < 11.2) {
+    const u = (t - 10.6) / 0.6;
+    camera.position.set(chimneyPos.x, chimneyPos.y + 1.6 - u * 3.5, chimneyPos.z);
+    setFade(clamp(u * 1.6, 0, 1));
+    setSub("슈우우웅~");
+  } else if (t < 12.6) {
+    setFade(1);
+    setSub("쿵!! …데굴데굴…");
+  } else if (t < 18.5) {
+    if (area !== "room") {
+      setArea("room"); sleigh.visible = false;
+      setFade(0); setLids(0);
+    }
+    const k = t - 12.6;
+    let o;
+    if (k < 0.8) o = 0.35 * k / 0.8;
+    else if (k < 1.1) o = 0.35 * (1 - (k - 0.8) / 0.3);
+    else if (k < 1.7) o = 0.6 * (k - 1.1) / 0.6;
+    else if (k < 1.9) o = 0.6 - 0.5 * (k - 1.7) / 0.2;
+    else o = Math.min(1, 0.1 + 0.9 * (k - 1.9) / 0.8);
+    setLids(o);
+    setBlur(Math.max(0, 7 * (1 - k / 3.4)));
+    camera.position.set(ROOM_X, 0.5, RD - 2.0);
+    camera.rotation.set(Math.max(0, 0.6 - k * 0.25), Math.sin(k * 1.3) * 0.5 * Math.max(0, 1 - k / 5), 0);
+    setSub(k < 2.6 ? "으음… 여기가 어디지…?" : "벽난로로 떨어졌나 봐. 여긴 내가 가야 할 집이 아니야!");
+  } else {
+    startRoom();
+  }
+}
+
+// =====================================================
+//  엔딩
+// =====================================================
+function updateEnding(dt) {
+  stateT += dt;
+  const t = stateT;
+  const from = new THREE.Vector3(END_X, 0.55, -RD + 1.2), to = new THREE.Vector3(END_X - 0.9, 0.45, 0.6);
+  const u = ease(clamp(t / 3.5, 0, 1));
+  camera.position.lerpVectors(from, to, u);
+  camera.lookAt(END_X - 3.0 * u, 0.6 + 0.8 * (1 - u), 3.2);
+  endNPCs.forEach((n, i) => {
+    n.g.rotation.y = Math.atan2(camera.position.x - n.g.position.x, camera.position.z - n.g.position.z);
+    n.g.position.y = t > 3.5 && t < 7 ? Math.abs(Math.sin(t * 7 + i)) * 0.08 : 0;
+  });
+  setFade(clamp(1 - t / 0.8, 0, 1));
+  if (t < 3.5) setSub("드디어 도착! 따뜻한… 여기가 내가 원래 가야 할 집이야!");
+  else if (t < 7) setSub("🎁 선물 친구들: 어서 와! 너를 기다리고 있었어!");
+  else if (t < 10) setSub("🎅 (창밖 멀리서) 호호호~ 잘 찾아왔구나! 메리 크리스마스!");
+  else if (state === "ending") {
+    state = "win"; setSub("");
+    showMsg(`<h2>🎄 메리 크리스마스! 🎄</h2><div>선물이 원래 집 트리 밑에 무사히 도착했어요!</div><div>걸린 시간: ${time.toFixed(1)}초 · 남은 목숨: ${"❤️".repeat(lives)}</div><div>Enter 또는 화면을 눌러 처음부터 다시 보기</div>`);
+  }
+}
+
+// =====================================================
+//  게임 진행
+// =====================================================
+function ov(p, h, b) {
+  return p.x + 0.28 > b.x1 && p.x - 0.28 < b.x2 && p.z + 0.28 > b.z1 && p.z - 0.28 < b.z2 && p.y + h > b.y1 && p.y < b.y2;
+}
+function blocked(p, h, solids) { for (const b of solids) if (ov(p, h, b)) return true; return false; }
+
+function flashRed() { $("flash").style.opacity = 1; setTimeout(() => $("flash").style.opacity = 0, 200); }
+function getHurt() {
+  const p = player;
+  if (p.hurt > 0) return;
+  lives--; p.hurt = 1.5; p.z = Math.min(START_Z, p.z + 2.2);
+  flashRed();
+  if (lives <= 0) {
+    state = "over";
+    $("dialog").style.display = "none";
+    showMsg("<h2>앗, 선물 상자가 찌그러졌어요…</h2><div>장난감 친구들의 힌트를 다시 떠올려 봐요!</div><div>Enter 또는 화면을 눌러 마을 길에서 다시 하기</div>");
+  }
+}
+
+function updateDialog(dt, list) {
+  const p = player;
+  let near = null, best = 2.8;
+  if (dlgNpc && list.includes(dlgNpc) && Math.hypot(dlgNpc.g.position.x - p.x, dlgNpc.g.position.z - p.z) < 4) near = dlgNpc;
+  else for (const n of list) { const d = Math.hypot(n.g.position.x - p.x, n.g.position.z - p.z); if (d < best) { best = d; near = n; } }
+  if (near !== dlgNpc) {
+    dlgNpc = near; dlgChars = 0;
+    if (near) { near.mk.visible = false; $("dlgFace").textContent = near.emoji; $("dlgName").textContent = near.name; $("dialog").style.display = "flex"; setSub(""); }
+    else $("dialog").style.display = "none";
+  }
+  if (dlgNpc) { dlgChars += dt * 30; $("dlgText").textContent = dlgNpc.text.slice(0, Math.floor(dlgChars)); }
+  list.forEach((n, i) => {
+    n.g.rotation.y = Math.atan2(p.x - n.g.position.x, p.z - n.g.position.z);
+    n.g.position.y = n === dlgNpc ? Math.abs(Math.sin(clockT * 7)) * 0.06 : 0;
+    n.mk.position.y = n.top + 0.3 + Math.sin(clockT * 3 + i) * 0.06;
+  });
+}
+
+// ---------- 쌍둥이 아이 인공지능 ----------
+function segBox(x1, z1, x2, z2, b) {
+  let t0 = 0, t1 = 1;
+  const dx = x2 - x1, dz = z2 - z1;
+  for (const [p, d, lo, hi] of [[x1, dx, b.x1, b.x2], [z1, dz, b.z1, b.z2]]) {
+    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; }
+    else {
+      let a = (lo - p) / d, c = (hi - p) / d;
+      if (a > c) [a, c] = [c, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}
+function losClear(x1, z1, x2, z2) { return !twin.blockers.some(b => segBox(x1, z1, x2, z2, b)); }
+function isHidden() {
+  const p = player;
+  return p.crouch && twin.hides.some(h => p.x > h.x1 && p.x < h.x2 && p.z > h.z1 && p.z < h.z2);
+}
+function kidSees(k) {
+  const p = player;
+  if (twinGrace > 0 || isHidden()) return false;
+  const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz);
+  if (d < 1.1) return true;
+  if (d > (p.crouch ? 3.5 : 9)) return false;
+  if ((dx * Math.sin(k.yaw) + dz * Math.cos(k.yaw)) / d < Math.cos(0.75)) return false;
+  return losClear(k.x, k.z, p.x, p.z);
+}
+function moveKid(k, tx, tz, sp, dt) {
+  const dx = tx - k.x, dz = tz - k.z, d = Math.hypot(dx, dz);
+  if (d < 0.05) return 0;
+  const st = Math.min(d, sp * dt), mx = dx / d * st, mz = dz / d * st;
+  const kp = { x: k.x, y: 0, z: k.z };
+  kp.x += mx; if (blocked(kp, 0.8, twin.solids)) kp.x -= mx;
+  kp.z += mz; if (blocked(kp, 0.8, twin.solids)) kp.z -= mz;
+  const moved = Math.hypot(kp.x - k.x, kp.z - k.z);
+  k.x = kp.x; k.z = kp.z;
+  let diff = Math.atan2(dx, dz) - k.yaw;
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  k.yaw += diff * Math.min(1, dt * 6);
+  return moved;
+}
+function animKid(k, spd, dt) {
+  k.phase += dt * spd * 4.5;
+  const m = Math.min(1, spd / 1.0), a = Math.sin(k.phase) * m * 0.45;
+  k.arms[0].rotation.x = a; k.arms[1].rotation.x = -a;
+  k.legs[0].rotation.x = -a; k.legs[1].rotation.x = a;
+  k.root.position.set(k.x, Math.abs(Math.sin(k.phase)) * 0.02 * m, k.z);
+  k.root.rotation.set(0, k.yaw, Math.sin(k.phase) * 0.05 * m);
+  k.head.rotation.z = k.state === "chase" ? Math.sin(clockT * 18) * 0.08 : 0;
+}
+function nearestWp(k) {
+  let bi = 0, bd = 1e9;
+  k.wps.forEach((w, i) => { const d = Math.hypot(w[0] - k.x, w[1] - k.z); if (d < bd) { bd = d; bi = i; } });
+  return bi;
+}
+function pickDetour(k) {
+  const ok = twin.nodes.filter(n => Math.hypot(n[0] - k.x, n[1] - k.z) > 1.2 && losClear(k.x, k.z, n[0], n[1]));
+  return ok.length ? pick(ok) : pick(twin.nodes);
+}
+function updateKid(k, dt) {
+  const p = player;
+  const see = kidSees(k);
+  if (k.state !== "eat") {
+    if (see) {
+      if (k.state !== "chase") { k.state = "chase"; setSub(k.type === "girl" ? "🧒 찾았다~! 선물이다! 흐아앙~ 뜯을래!" : "👦 거기 서! 그 선물 내 거야~!", 2.2); }
+      k.lostT = 0; k.last.x = p.x; k.last.z = p.z;
+    } else if (k.state === "chase") {
+      k.lostT += dt;
+      if (k.lostT > 1.8) { k.state = "search"; k.searchT = 3.5; }
+    }
+    if (k.state === "patrol") {
+      const c = twin.dropped.find(c => !c.gone && Math.hypot(c.x - k.x, c.z - k.z) < 6);
+      if (c) { k.state = "eat"; k.cookie = c; k.eatT = 4; }
+    }
+  }
+  let tx = k.x, tz = k.z, sp = 0;
+  if (k.state === "patrol") {
+    const w = k.wps[k.wpi]; tx = w[0]; tz = w[1]; sp = 1.0;
+    if (Math.hypot(tx - k.x, tz - k.z) < 0.4) k.wpi = (k.wpi + 1) % k.wps.length;
+  } else if (k.state === "chase") {
+    tx = see ? p.x : k.last.x; tz = see ? p.z : k.last.z; sp = 2.7;
+    if (see && Math.hypot(p.x - k.x, p.z - k.z) < 0.85) { caught(k); return; }
+  } else if (k.state === "search") {
+    tx = k.last.x; tz = k.last.z; sp = 1.4;
+    if (Math.hypot(tx - k.x, tz - k.z) < 0.6) {
+      sp = 0; k.yaw += dt * 2.2; k.searchT -= dt;
+      if (k.searchT <= 0) { k.state = "patrol"; k.wpi = nearestWp(k); }
+    }
+  } else if (k.state === "eat") {
+    const c = k.cookie;
+    if (!c || c.gone) { k.state = "patrol"; k.wpi = nearestWp(k); }
+    else {
+      tx = c.x; tz = c.z; sp = 1.8;
+      if (Math.hypot(tx - k.x, tz - k.z) < 0.75) {
+        sp = 0; k.eatT -= dt;
+        if (k.eatT <= 0) { c.gone = true; scene.remove(c.m); k.state = "patrol"; k.wpi = nearestWp(k); }
+      }
+    }
+  }
+  if (k.detour) {
+    tx = k.detour[0]; tz = k.detour[1]; k.detourT -= dt;
+    if (k.detourT <= 0 || Math.hypot(tx - k.x, tz - k.z) < 0.4) k.detour = null;
+  }
+  let moved = 0;
+  if (sp > 0) {
+    moved = moveKid(k, tx, tz, sp, dt);
+    if (moved < sp * dt * 0.3) { k.stuckT += dt; if (k.stuckT > 0.5) { k.stuckT = 0; k.detour = pickDetour(k); k.detourT = 1.6; } }
+    else k.stuckT = 0;
+  }
+  animKid(k, moved / Math.max(dt, 1e-4), dt);
+  k.mk.visible = k.state === "chase";
+}
+function caught(k) {
+  const p = player;
+  lives--; flashRed();
+  setSub(k.type === "girl" ? "🧒 으아앙~! 잡았다! 포장지 뜯을 거야!" : "👦 으앙~! 내 거야! 리본부터 뜯을래!", 2.5);
+  if (lives <= 0) {
+    state = "over"; $("dialog").style.display = "none"; $("vig").style.opacity = 0;
+    showMsg("<h2>쌍둥이에게 잡혀 버렸어요…</h2><div>포장지가 다 뜯기기 전에 다시 도전!</div><div>힌트: C 로 웅크리면 잘 안 보이고, 텐트·탁자 밑에 웅크려 숨으면 못 찾아요. 🍪 쿠키(E)로 따돌릴 수도 있어요.</div><div>Enter 또는 화면을 눌러 쌍둥이네 집에서 다시 하기</div>");
+    return;
+  }
+  p.x = TWIN_X + 7.0; p.z = 14.6; p.yaw = 0.35; p.pitch = 0; p.vy = 0; p.y = 0;
+  kidsToPatrol(); twinGrace = 2.5;
+}
+function placeKid(k, x, z, yaw) { k.x = x; k.z = z; k.yaw = yaw; k.state = "patrol"; k.detour = null; k.stuckT = 0; k.cookie = null; animKid(k, 0, 0); k.mk.visible = false; }
+function kidsToPatrol() {
+  const [g, b] = twin.kids;
+  placeKid(g, g.wps[1][0], g.wps[1][1], Math.PI); g.wpi = 2;
+  placeKid(b, b.wps[2][0], b.wps[2][1], Math.PI); b.wpi = 3;
+}
+function resetTwin() {
+  twin.items.forEach(it => { it.taken = false; if (!it.m.parent) scene.add(it.m); });
+  twin.dropped.forEach(c => scene.remove(c.m)); twin.dropped = [];
+  Object.assign(inv, { key: false, code: false, notes: 0, cookie: 0 });
+  twin.kids.forEach((k, i) => { placeKid(k, TWIN_X + (i ? 5.2 : 3.4), -2, 0); k.wpi = 0; });
+  twin.npcs.forEach(n => n.mk.visible = true);
+  twinGrace = 0; lockMsgT = 0;
+}
+function pickItem(it) {
+  it.taken = true; scene.remove(it.m);
+  if (it.kind === "key") { inv.key = true; setSub(inv.code ? "🔑 현관 열쇠를 찾았다! 이제 현관문으로 가자!" : "🔑 현관 열쇠를 찾았다! 이제 🔢 비밀번호만 찾으면 돼.", 3.5); }
+  else if (it.kind === "code") { inv.code = true; setSub(inv.key ? "🔢 비밀번호 쪽지 '1225'(크리스마스)! 이제 현관문으로 가자!" : "🔢 비밀번호 쪽지 '1225'(크리스마스)! 이제 🔑 열쇠를 찾자.", 3.5); }
+  else if (it.kind === "note") { inv.notes++; setSub(it.text, 6); }
+  else { inv.cookie++; setSub("🍪 쿠키를 주웠다! 아이에게 쫓길 때 E 를 누르면 내려놓을 수 있어.", 3.5); }
+}
+function dropCookie() {
+  inv.cookie--;
+  const m = makeItemMesh("cookie"); m.position.set(player.x, 0.05, player.z); scene.add(m);
+  const c = { m, x: player.x, z: player.z, gone: false };
+  twin.dropped.push(c);
+  let lured = false;
+  twin.kids.forEach(k => { if (Math.hypot(k.x - c.x, k.z - c.z) < 10) { k.state = "eat"; k.cookie = c; k.eatT = 4; k.detour = null; lured = true; } });
+  setSub(lured ? "🍪 쿠키를 내려놓았다! \"어? 쿠키다! 냠냠…\" 지금 도망치자!" : "🍪 쿠키를 내려놓았다. 아이가 가까이 오면 먹으러 올 거야.", 3);
+}
+function updateTwin(dt) {
+  const p = player;
+  twinGrace = Math.max(0, twinGrace - dt);
+  lockMsgT -= dt;
+  for (const it of twin.items) if (!it.taken) {
+    it.m.position.y = it.y + Math.sin(clockT * 3 + it.x) * 0.05;
+    it.m.rotation.y += dt * 1.5;
+    if (Math.hypot(it.x - p.x, it.z - p.z) < 1.3) pickItem(it);
+  }
+  if (keys.drop && !dropHeld && inv.cookie > 0) dropCookie();
+  dropHeld = keys.drop;
+  let danger = 0;
+  for (const k of twin.kids) {
+    if (state !== "play") break;
+    updateKid(k, dt);
+    if (k.state === "chase") danger = Math.max(danger, 1 - Math.hypot(k.x - p.x, k.z - p.z) / 9);
+  }
+  $("vig").style.opacity = danger > 0 ? clamp(0.35 + danger * 0.6 + Math.sin(clockT * 9) * 0.1, 0, 1) : 0;
+  twin.lamp.intensity = Math.random() < 0.04 ? 0.6 : 0.08;
+  if (state === "play" && p.z > TW * TS - 1.4 && Math.abs(p.x - TWIN_X) < 1.4) {
+    if (inv.key && inv.code) {
+      twinDone = true; $("vig").style.opacity = 0;
+      setSub("삑삑삑삑… 1·2·2·5! 철컥! 문이 열렸다!", 2);
+      goTransition(() => startStreet("B"));
+    } else if (lockMsgT <= 0) {
+      setSub("🔒 문이 잠겼어! 🔑 열쇠와 🔢 비밀번호가 둘 다 있어야 해.", 2.5); lockMsgT = 3;
+    }
+  }
+}
+
+// ---------- 쌍둥이네 집 들어가는 장면 ----------
+function updateEnterB(dt) {
+  stateT += dt;
+  const t = stateT, p = player;
+  const doorX = 11.8 - 3.25 - 0.5, doorZ = -101;
+  if (t < 1.3) {
+    const u = ease(t / 1.3);
+    camera.position.set(p.x, 0.48, p.z);
+    camera.rotation.set(0.08 * u, -Math.PI / 2 * u, 0);
+    setSub("어! 빨간 집에 별 장식…! 저기가 원래 집인가 봐!");
+  } else if (t < 3.6) {
+    const u = ease((t - 1.3) / 2.3);
+    camera.position.set(p.x + (doorX - p.x) * u, 0.48 + Math.abs(Math.sin(u * 20)) * 0.03, p.z + (doorZ - p.z) * u);
+    camera.rotation.set(0.08, -Math.PI / 2, 0);
+    setSub("문이 살짝 열려 있네… 들어가 보자!");
+    setFade(clamp((t - 2.9) / 0.7, 0, 1));
+  } else if (t < 4.0) {
+    setFade(1);
+  } else {
+    twinDone = false;
+    startTwin(true);
+  }
+}
+function updateTwinIntro(dt) {
+  stateT += dt;
+  const t = stateT, p = player;
+  setFade(clamp(1 - t / 0.8, 0, 1));
+  let shake = 0;
+  if (t < 1.8) { setSub("여기가 원래 집…인가? 별 장식이 있었으니까 맞겠지?"); twin.lamp.intensity = 0.9; }
+  else if (t < 2.4) { setSub("쾅!!!"); shake = 0.06; setFade(t < 2.0 ? 0.7 : 0); twin.lamp.intensity = Math.random() < 0.5 ? 0 : 0.9; }
+  else if (t < 4.2) { setSub("무, 문이 저절로 잠겼어…! 불도 꺼지려고 해…"); twin.lamp.intensity = Math.random() < 0.3 ? 0.9 : 0.05; }
+  else twin.lamp.intensity = Math.random() < 0.03 ? 0.6 : 0.06;
+  if (t >= 4.2 && t < 6.5) setSub("(누, 누가 기어 온다…! 숨죽이고 지켜보자…)");
+  else if (t >= 6.5 && t < 8.8) setSub("🧒 여자아이: 흐아앙~ 방금 선물 떨어지는 소리 들었지? 찾아서 뜯을래!");
+  else if (t >= 8.8 && t < 11.1) setSub("👦 남자아이: 으앙~ 우리는 쌍둥이니까 선물도 반반이야! 내가 먼저 뜯을 거야!");
+  else if (t >= 11.1 && t < 12.8) setSub("(쌍둥이…!! 들키면 포장지가 다 뜯기겠어…!)");
+  else if (t >= 12.8 && t < 15) setSub("🧒 나는 거실을 찾을게!   👦 나는 놀이방이랑 부엌!");
+  twin.kids.forEach((k, i) => {
+    let tx = TWIN_X + (i ? 5.2 : 3.4), tz = -2, sp = 0;
+    if (t > 4.2) { tz = i ? 6.0 : 6.8; sp = 1.3; }
+    if (t > 12.8) { const w = i ? k.wps[0] : [TWIN_X - 3.0, 6.0]; tx = w[0]; tz = w[1]; sp = 1.3; }
+    let moved = 0;
+    if (sp) moved = moveKid(k, tx, tz, sp, dt);
+    if (t > 4.2 && t < 12.8 && moved < 0.001) k.yaw = Math.sin(t * 1.3 + i * 2) * 0.5;
+    k.state = t > 6.5 && t < 11.1 ? "chase" : "patrol";
+    animKid(k, moved / Math.max(dt, 1e-4), dt);
+    k.mk.visible = false;
+  });
+  camera.position.set(p.x + rnd(-1, 1) * shake, 0.3 + Math.sin(t * 2) * 0.01 + rnd(-1, 1) * shake, p.z);
+  camera.rotation.set(0.0, 0.33 + Math.sin(t * 0.7) * 0.05, 0);
+  if (t > 15) {
+    state = "play"; stateT = 0; twinGrace = 2.5;
+    twin.kids.forEach(k => { k.state = "patrol"; k.wpi = 0; });
+    $("hud").style.display = "flex"; $("skip").style.display = "none";
+    setSub("들키지 말고 🔑 열쇠와 🔢 비밀번호를 찾자! 먼저 토끼 인형에게 가 볼까?", 4);
+  }
+}
+
+function updatePlay(dt) {
+  const p = player;
+  stateT += dt; time += dt;
+  const solids = area === "room" ? roomA.solids : area === "twin" ? twin.solids : streetSolids;
+
+  // 웅크리기 (머리 위가 막혀 있으면 계속 웅크림)
+  let want = keys.crouch && p.onGround;
+  if (!want && p.crouch && blocked(p, 0.6, solids)) want = true;
+  p.crouch = want; p.h = want ? 0.28 : 0.6;
+
+  // 이동 · 달리기 · 둘러보기
+  let speed = keys.run ? 9.5 : 5;
+  if (area === "twin" && keys.run) speed = 8;
+  if (p.crouch) speed = 2.6;
+  const f = (keys.fwd ? 1 : 0) - (keys.back ? 1 : 0), s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  p.yaw -= ((keys.turnR ? 1 : 0) - (keys.turnL ? 1 : 0)) * 2.3 * dt;
+  const mx = (-Math.sin(p.yaw) * f + Math.cos(p.yaw) * s * 0.8) * speed * dt;
+  const mz = (-Math.cos(p.yaw) * f - Math.sin(p.yaw) * s * 0.8) * speed * dt;
+  p.x += mx; if (blocked(p, p.h, solids)) p.x -= mx;
+  p.z += mz; if (blocked(p, p.h, solids)) p.z -= mz;
+  if (area === "street") { p.x = clamp(p.x, -ROAD, ROAD); p.z = clamp(p.z, GOAL_Z + 0.9, START_Z + 0.5); }
+
+  // 점프 · 중력
+  if (keys.jump && p.onGround && !p.crouch) p.vy = keys.run ? 7.6 : 7.1;
+  const oldY = p.y;
+  p.vy -= 20 * dt; p.y += p.vy * dt; p.onGround = false;
+  if (p.y <= 0) { p.y = 0; p.vy = 0; p.onGround = true; }
+  for (const b of solids) if (ov(p, p.h, b)) {
+    if (p.vy <= 0 && oldY >= b.y2 - 0.06) { p.y = b.y2; p.vy = 0; p.onGround = true; }
+    else if (p.vy > 0) { p.y = Math.max(0, b.y1 - p.h - 0.001); p.vy = 0; }
+  }
+  if (p.hurt > 0) p.hurt -= dt;
+
+  // 장애물
+  if (area === "street") {
+    for (const h of hazards) {
+      h.update(dt, p);
+      for (const b of h.boxes()) if (state === "play" && ov(p, p.h, b)) getHurt();
+    }
+  }
+
+  // 장난감 친구
+  updateDialog(dt, area === "room" ? roomA.npcs : area === "twin" ? twin.npcs : streetNPCs);
+
+  if (area === "room") {
+    const fl = Math.abs(p.x - ROOM_X) < 0.6 && p.z < -RD + 0.8 ? clamp((-RD + 0.8 - p.z) / 0.8, 0, 1) : 0;
+    roomA.flap.rotation.x = fl * 1.2;
+    if (p.crouch && p.z < -RD + 1.2 && Math.abs(p.x - ROOM_X) < 0.8) p.x += (ROOM_X - p.x) * Math.min(1, dt * 6);
+    if (p.z < -RD - 0.35 && state === "play") goTransition(() => startStreet("A"));
+  } else if (area === "street") {
+    if (!twinDone && p.z < -96 && state === "play") startEnterB();
+    else if (p.z < GOAL_Z + 1.7 && Math.abs(p.x) < 1.4 && state === "play") goTransition(() => startEnding());
+  } else if (area === "twin") {
+    updateTwin(dt);
+  }
+
+  // 카메라 = 선물의 눈
+  if ((f || s) && p.onGround) p.bob += dt * speed * 2.2;
+  const eye = p.y + p.h * 0.8 + (p.onGround ? Math.sin(p.bob) * 0.025 : 0);
+  camera.position.set(p.x, eye, p.z);
+  camera.rotation.set(p.pitch - 0.02, p.yaw, 0);
+  if (p.hurt > 1.2) camera.rotation.z += Math.sin(p.hurt * 60) * 0.04;
+  canvas.style.opacity = p.hurt > 0 && Math.floor(p.hurt * 10) % 2 === 0 ? 0.85 : 1;
+
+  // 화면 정보
+  const names = { room: "📍 잘못 온 집 안", street: "📍 눈 내리는 마을 길", twin: "📍 쌍둥이네 집 (또 잘못 왔다!)" };
+  $("place").textContent = names[area] || "";
+  $("lives").textContent = area === "room" ? "" : "목숨 " + "❤️".repeat(Math.max(0, lives));
+  $("time").textContent = "⏱ " + time.toFixed(1) + "초";
+  $("inv").textContent = area === "twin" ? `🔑 ${inv.key ? "✔" : "✖"}  🔢 ${inv.code ? "✔" : "✖"}  📜 ${inv.notes}/2  🍪 ${inv.cookie}` : "";
+  if (area === "room") {
+    $("dist").textContent = "목표: 고양이 문으로 탈출!"; $("bar").style.display = "none";
+  } else if (area === "twin") {
+    $("dist").textContent = inv.key && inv.code ? "현관문으로 가요!" : "목표: 🔑 열쇠 + 🔢 비밀번호 찾기"; $("bar").style.display = "none";
+  } else {
+    $("dist").textContent = Math.abs(p.z - GOAL_Z) < 6 && Math.abs(p.x) >= 1.4 ? "현관문 앞으로 가요!" : "원래 집까지 " + Math.max(0, Math.round(p.z - GOAL_Z)) + "m";
+    $("bar").style.display = "block";
+    $("barFill").style.width = clamp((START_Z - p.z) / (START_Z - GOAL_Z) * 100, 0, 100) + "%";
+  }
+}
+
+function updateTrans(dt) {
+  trans.t += dt;
+  setFade(trans.t < 0.5 ? trans.t / 0.5 : Math.max(0, 1 - (trans.t - 0.5) / 0.5));
+  if (trans.t >= 0.5 && !trans.done) {
+    trans.done = true; trans.fn();
+    if (state === "play") state = "trans-in";
+  }
+  if (trans.t >= 1 && state !== "ending") { setFade(0); if (state === "trans-in") state = "play"; trans = null; }
+  if (state === "trans-in" && trans) {
+    const p = player;
+    camera.position.set(p.x, p.y + p.h * 0.8, p.z); camera.rotation.set(p.pitch - 0.02, p.yaw, 0);
+  }
+}
+
+// =====================================================
+//  반복
+// =====================================================
+let last = performance.now();
+function loop(now) {
+  const dt = clamp((now - last) / 1000, 0, 0.033);
+  last = now; clockT += dt;
+  if (state === "intro") updateIntro(dt);
+  else if (state === "play") updatePlay(dt);
+  else if (state === "trans" || state === "trans-in") updateTrans(dt);
+  else if (state === "ending") updateEnding(dt);
+  else if (state === "enterB") updateEnterB(dt);
+  else if (state === "twinIntro") updateTwinIntro(dt);
+  if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) setSub(""); }
+
+  // 불꽃 흔들림
+  [roomA, roomB].forEach((r, ri) => {
+    r.flames.forEach((f, i) => { f.scale.y = 0.8 + Math.sin(clockT * 12 + i * 2 + ri) * 0.25; f.scale.x = f.scale.z = 0.9 + Math.sin(clockT * 9 + i) * 0.1; });
+    r.fireLight.intensity = (ri ? 1.8 : 1.0) + Math.sin(clockT * 13) * 0.2 + Math.sin(clockT * 7.3) * 0.15;
+  });
+  bigStar.rotation.y += dt;
+  fakeStarGlow.material.opacity = 0.45 + Math.random() * 0.35;
+  sky.position.copy(camera.position);
+  moon.position.set(camera.position.x + 15, 35, camera.position.z + 12);
+  moon.target.position.set(camera.position.x, 0, camera.position.z - 6);
+  if (flakes.visible) updateSnow(dt, clockT);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+// 시작 (주소 끝에 #room, #street, #end 를 붙이면 그 장면부터 볼 수 있음)
+startIntro();
+if (location.hash === "#room") startRoom();
+else if (location.hash === "#street") startStreet("A");
+else if (location.hash === "#street2") startStreet("B");
+else if (location.hash === "#enterb") { startStreet("A"); player.z = -95; startEnterB(); }
+else if (location.hash === "#twin") startTwin(true);
+else if (location.hash.startsWith("#twin=")) { startTwin(true); stateT = parseFloat(location.hash.slice(6)) || 0; }
+else if (location.hash === "#twinplay") startTwin(false);
+else if (location.hash === "#end") { player = newPlayer(END_X, 0); startEnding(); }
+else if (location.hash.startsWith("#t=")) stateT = parseFloat(location.hash.slice(3)) || 0;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
