@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>납치 탈출 퀴즈</title>
+<style>
+  /* 납치 느낌: 늘 어두운 밤 색 + 빨간 경고색 */
+  :root {
+    --bg: #0c0d11;
+    --card: #17191f;
+    --ink: #ececec;
+    --muted: #9a9ca4;
+    --line: #30333c;
+    --accent: #d94848;
+    --accent-ink: #ffffff;
+    --good: #4fcf86;
+    --good-bg: #15301f;
+    --bad: #ff6b6b;
+    --bad-bg: #3a1b1d;
+    --chip: #262930;
+    --tape: #f2c230;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    line-height: 1.55;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+  }
+  .parts { display: grid; gap: 12px; }
+  .part-btn {
+    text-align: left;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .part-btn:hover { border-color: var(--accent); }
+  .part-btn b { display: block; font-size: 1.1rem; }
+  .part-btn span { color: var(--muted); font-size: .92rem; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--muted); font-size: .92rem; }
+  .bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .25s; }
+  .tag { display: inline-block; background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: .85rem; color: var(--muted); margin-bottom: 10px; }
+  .q { font-size: 1.15rem; font-weight: 600; margin: 0 0 16px; white-space: pre-wrap; }
+  .opts { display: grid; gap: 10px; }
+  .opt {
+    display: flex; gap: 10px; align-items: flex-start;
+    text-align: left; width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .opt:hover:not(:disabled) { border-color: var(--accent); }
+  .opt:disabled { cursor: default; }
+  .opt .no { font-weight: 700; color: var(--accent); min-width: 1.4em; }
+  .opt.right { border-color: var(--good); background: var(--good-bg); }
+  .opt.wrong { border-color: var(--bad); background: var(--bad-bg); }
+  .opt.picked { border-color: var(--accent); opacity: .55; }
+  .ox { grid-template-columns: 1fr 1fr; }
+  .ox .opt { justify-content: center; font-size: 2rem; font-weight: 700; padding: 18px; }
+  .seq { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 44px; padding: 10px 12px; margin: 14px 0 10px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); }
+  .seq b { color: var(--ink); background: var(--chip); border-radius: 6px; padding: 2px 9px; }
+  .match-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .match-row .left { flex: 1; }
+  .match-row select { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); min-width: 84px; }
+  .match-row.right select { border-color: var(--good); }
+  /* 정답을 맞혔을 때 맞힌 곳만 초록 */
+  .opt.hit, .seq.hit, .match-row.hit select { background: var(--good); border-color: var(--good); color: #0b1a10; }
+  .opt.hit .no { color: #0b1a10; }
+  .match-row.wrong select { border-color: var(--bad); }
+  .right-list { margin: 4px 0 16px; padding: 12px 14px; background: var(--chip); border-radius: 10px; }
+  .right-list div { margin: 2px 0; }
+  .col-title { font-size: .85rem; color: var(--muted); margin: 0 0 6px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .btn {
+    padding: 11px 18px;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: inherit; font-weight: 600;
+    cursor: pointer;
+  }
+  .btn.ghost { background: transparent; color: var(--accent); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .fb { margin-top: 16px; padding: 14px; border-radius: 10px; }
+  .fb.good { background: var(--good-bg); border: 1px solid var(--good); }
+  .fb.bad { background: var(--bad-bg); border: 1px solid var(--bad); }
+  .fb strong { display: block; margin-bottom: 4px; }
+  .fb .ans { font-weight: 600; }
+  .score { font-size: 3rem; font-weight: 800; margin: 8px 0; }
+  .wrong-list { margin: 14px 0 0; padding-left: 18px; color: var(--muted); }
+  /* ---- 달리기 장면 · 하트 · 납치 꾸밈 ---- */
+  body { background: radial-gradient(ellipse at top, #1a1013 0%, var(--bg) 60%) fixed; }
+  .tape {
+    height: 14px; margin: 0 -16px 18px;
+    background: repeating-linear-gradient(-45deg, var(--tape) 0 16px, #111 16px 32px);
+    opacity: .85;
+  }
+  h1 { letter-spacing: -.5px; text-shadow: 0 0 18px rgba(217, 72, 72, .45); }
+  .story {
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px; margin: 0 0 18px;
+    background: var(--card); border-radius: 0 10px 10px 0;
+    color: var(--muted); font-size: .95rem;
+  }
+  .story b { color: var(--ink); }
+  .stage { margin-bottom: 14px; }
+  .stage-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .hearts { font-size: 1.5rem; letter-spacing: 2px; line-height: 1; }
+  .heart { color: #ff4d5e; text-shadow: 0 0 8px rgba(255, 77, 94, .6); }
+  .heart.lost { color: #4a4c55; text-shadow: none; }
+  .stage-msg { color: var(--muted); font-size: .9rem; }
+  #scene { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #0b0d14; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="tape"></div>
+  <h1>납치 탈출 퀴즈</h1>
+  <p class="sub">Git · GitHub · AI 용어 · 찾아서 고치는 부탁</p>
+
+  <!-- 1. Part 고르기 -->
+  <section id="pick">
+    <p class="story">눈을 떠 보니 낯선 창고 안. 밧줄이 느슨해진 틈에 밖으로 뛰쳐나왔어요.<br>
+      <b>문제를 맞히면</b> 앞으로 달려 납치범과 멀어지고, <b>틀리면</b> 장애물에 부딪혀 하트 ♥ 가 하나 줄어요.<br>
+      하트 5개가 다 떨어지기 전에 경찰서까지 도망치세요!</p>
+    <div class="parts" id="partList"></div>
+  </section>
+
+  <!-- 달리기 장면 (문제 풀기 · 점수 화면에서 보임) -->
+  <section class="stage" id="stage" hidden>
+    <div class="stage-top"><span class="hearts" id="hearts"></span><span class="stage-msg" id="stageMsg"></span></div>
+    <canvas id="scene"></canvas>
+  </section>
+
+  <!-- 2. 문제 풀기 -->
+  <section id="play" hidden>
+    <div class="top"><span id="partName"></span><span id="count"></span></div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="card">
+      <div class="tag" id="tag"></div>
+      <p class="q" id="qText"></p>
+      <div id="answerArea"></div>
+      <div id="feedback"></div>
+      <div class="row">
+        <button class="btn" id="nextBtn" hidden>다음 문제</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 점수 -->
+  <section id="done" hidden>
+    <div class="card">
+      <div id="doneTitle"></div>
+      <div class="score" id="scoreText"></div>
+      <div id="scoreMsg"></div>
+      <ul class="wrong-list" id="wrongList"></ul>
+      <div class="row">
+        <button class="btn" id="retryBtn">다시 풀기</button>
+        <button class="btn ghost" id="homeBtn">Part 고르기</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const PARTS = {
+  1: 'Part 1 · Git · GitHub · Pages',
+  2: 'Part 2 · AI 를 이해하는 말',
+  3: 'Part 3 · 찾아서 고치는 부탁'
+};
+
+// type: mc(보기 4개 중 하나) · ox · order · match
+// ans: mc 는 0부터 센 번호(0=①), ox 는 'O'/'X', order 는 'ACBD', match 는 1~4 순서대로 가~라
+const QUESTIONS = [
+  // ===== Part 1 =====
+  { n: 1, part: 1, type: 'mc', kind: '4지선다', lv: 1,
+    q: '고칠 때마다 저장 지점을 찍어 두는, 파일의 세이브 포인트 같은 프로그램은?',
+    opts: ['Python', 'Orca', 'Git', 'Node.js'], ans: 2,
+    exp: 'Git 은 저장 지점을 찍어 두고, 망가지면 잘 되던 지점으로 돌아가게 해 줍니다.' },
+  { n: 2, part: 1, type: 'mc', kind: '빈칸', lv: 1,
+    q: 'Git 이 지켜보는 폴더를 (    )(이)라고 합니다.',
+    opts: ['저장소', '휴지통', '바탕화면', '토큰'], ans: 0,
+    exp: '저장소는 영어로 repository, 줄여서 repo 라고 합니다.' },
+  { n: 3, part: 1, type: 'ox', kind: 'OX', lv: 2,
+    q: '저장소 안에 숨어 있는 .git 폴더가 Git 의 기록장이다.',
+    ans: 'O',
+    exp: '저장 지점(커밋)이 모두 .git 폴더 안에 기록됩니다.' },
+  { n: 4, part: 1, type: 'mc', kind: '4지선다', lv: 1,
+    q: '바뀐 것을 묶어 저장 지점 하나로 남기는 일은?',
+    opts: ['클론', '풀', '푸시', '커밋'], ans: 3,
+    exp: '"커밋해 줘" 하면 쌓인 변경을 묶어 기록장에 점 하나로 남깁니다.' },
+  { n: 5, part: 1, type: 'mc', kind: '4지선다', lv: 2,
+    q: '커밋 메시지(이름표)로 가장 좋은 것은?',
+    opts: ['ㅇㅇ', '점수 표시 추가', '1', '수정'], ans: 1,
+    exp: '무엇을 바꿨는지 한 줄로 적어야 나중에 이름표만 보고 그때를 찾습니다.' },
+  { n: 6, part: 1, type: 'ox', kind: 'OX', lv: 2,
+    q: 'Ctrl+S 로 저장만 해 두어도 예전 모습으로 돌아갈 수 있는 점이 생긴다.',
+    ans: 'X',
+    exp: '저장은 지금 모습으로 덮어쓰기, 돌아갈 점은 커밋해야 남습니다.' },
+  { n: 7, part: 1, type: 'mc', kind: '4지선다', lv: 2,
+    q: '두 커밋을 비교했을 때 빨간색 − 줄은 무엇일까?',
+    opts: ['들어온 줄', '빠진 줄', '그대로인 줄', '오류가 난 줄'], ans: 1,
+    exp: '빨강 − 는 빠진 줄, 초록 + 는 들어온 줄입니다.' },
+  { n: 8, part: 1, type: 'mc', kind: '빈칸', lv: 2,
+    q: '두 커밋의 차이, 즉 바뀐 줄을 영어로 (    )(이)라고 합니다.',
+    opts: ['push', 'token', 'repo', 'diff'], ans: 3,
+    exp: 'diff 는 차이(difference)를 줄인 말입니다.' },
+  { n: 9, part: 1, type: 'match', kind: '짝 맞히기', lv: 2,
+    q: '용어와 설명을 짝 지어 봅니다.',
+    leftTitle: '용어', rightTitle: '설명',
+    left: ['로컬', '원격', 'Git', 'GitHub'],
+    right: { '가': '인터넷에 있는 저장소', '나': '내 컴퓨터에 있는 저장소', '다': '저장소를 인터넷에 보관해 주는 사이트', '라': '내 컴퓨터에서 바뀐 것을 커밋으로 기록하는 프로그램' },
+    ans: ['나', '가', '라', '다'],
+    exp: 'Git 은 프로그램, GitHub 는 보관소입니다. 같은 저장소가 로컬과 원격 두 곳에 있습니다.' },
+  { n: 10, part: 1, type: 'mc', kind: '4지선다', lv: 1,
+    q: '내 컴퓨터의 커밋을 GitHub 로 올려 보내는 일은?',
+    opts: ['푸시', '새로 고침', '풀', '커밋'], ans: 0,
+    exp: '푸시는 파일 하나가 아니라 저장 지점 묶음을 올립니다.' },
+  { n: 11, part: 1, type: 'ox', kind: 'OX', lv: 2,
+    q: '커밋을 하나도 하지 않았어도 푸시하면 바뀐 파일이 GitHub 로 올라간다.',
+    ans: 'X',
+    exp: '푸시는 커밋을 올리는 일이라, 커밋이 없으면 올릴 것도 없습니다.' },
+  { n: 12, part: 1, type: 'mc', kind: '4지선다', lv: 2,
+    q: 'GitHub 에 있는 저장소를 내 컴퓨터로 처음 통째로 받아 오는 일은?',
+    opts: ['풀', '푸시', '클론', '커밋'], ans: 2,
+    exp: '처음 한 번은 클론, 이미 있으면 풀로 새 커밋만 받습니다.' },
+  { n: 13, part: 1, type: 'mc', kind: '상황', lv: 3,
+    q: '집 컴퓨터에 이미 저장소가 있다. 학원에서 올린 새 커밋만 받아 오고 싶을 때 하는 부탁은?',
+    opts: ['"다시 푸시해 줘"', '"저장소를 클론해 줘"', '"GitHub 의 새 커밋을 풀 해 줘"', '"지금 상태를 커밋해 줘"'], ans: 2,
+    exp: '이미 저장소가 있으면 통째로 받지 않고 풀로 새 커밋만 받습니다.' },
+  { n: 14, part: 1, type: 'mc', kind: '4지선다', lv: 1,
+    q: '저장소의 HTML 을 인터넷 주소로 누구나 볼 수 있게 해 주는 무료 전시장은?',
+    opts: ['GitHub Pages', '커밋', '컨텍스트', '토큰'], ans: 0,
+    exp: 'GitHub Pages 는 저장소의 HTML 을 인터넷 주소로 보여 줍니다.' },
+  { n: 15, part: 1, type: 'mc', kind: '빈칸', lv: 3,
+    q: '주소 my-id.github.io/QUEST-TRACK-2/week-02/ 에서 QUEST-TRACK-2 는 (    ) 이름입니다.',
+    opts: ['GitHub 아이디', '폴더', '모델', '저장소'], ans: 3,
+    exp: 'my-id 는 GitHub 아이디, QUEST-TRACK-2 는 저장소, week-02 는 폴더입니다.' },
+  { n: 16, part: 1, type: 'order', kind: '순서', lv: 3,
+    q: '고친 게임을 친구가 주소로 보기까지, 일어나는 순서대로 놓아 봅니다.',
+    items: { A: '파일 고치기', B: '푸시', C: '커밋', D: '1~2분 뒤 Pages 반영' },
+    ans: 'ACBD',
+    exp: '고치고, 커밋해서 남기고, 푸시로 올리면 Pages 가 1~2분 뒤 새 모습을 보여 줍니다.' },
+  { n: 17, part: 1, type: 'ox', kind: 'OX', lv: 2,
+    q: '푸시하자마자 새로 고침했는데 옛 모습이 보이면 페이지가 망가진 것이다.',
+    ans: 'X',
+    exp: 'Pages 가 페이지를 다시 만드는 1~2분 동안은 옛 모습이 보입니다. 기다렸다가 F5 를 누릅니다.' },
+  { n: 18, part: 1, type: 'mc', kind: '4지선다', lv: 3,
+    q: '친구가 내 컴퓨터 안 파일 주소(file:///C:/...)를 입력해도 게임이 열리지 않는 까닭은?',
+    opts: ['커밋 메시지가 짧아서', '친구 컴퓨터에는 그 파일이 없어서', '인터넷이 느려서', '파일 이름이 영어라서'], ans: 1,
+    exp: '그래서 늘 켜져 있는 서버에 두고, 누구나 인터넷 주소로 찾아오게 합니다.' },
+
+  // ===== Part 2 =====
+  { n: 19, part: 2, type: 'mc', kind: '4지선다', lv: 1,
+    q: 'LLM 은 무엇의 줄임말일까?',
+    opts: ['Large Language Model', 'Long Line Maker', 'Local Link Manager', 'Light Learning Machine'], ans: 0,
+    exp: '엄청 많은 글을 읽고(Large) 사람의 말을 다루는(Language) 프로그램(Model)입니다.' },
+  { n: 20, part: 2, type: 'ox', kind: 'OX', lv: 2,
+    q: 'AI 는 검색처럼 이미 있는 글을 찾아 그대로 보여 준다.',
+    ans: 'X',
+    exp: 'AI 는 새 문장을 한 조각씩 이어 씁니다. 그래서 답이 매번 조금씩 다릅니다.' },
+  { n: 21, part: 2, type: 'mc', kind: '빈칸', lv: 2,
+    q: 'LLM 은 수많은 글에서 (    ) 말을 가리고 맞혀 보는 연습으로 배웁니다.',
+    opts: ['영어', '다음', '맨 처음', '가장 긴'], ans: 1,
+    exp: '가린 다음 말을 맞혀 보고 정답과 비교하는 연습을 셀 수 없이 반복합니다.' },
+  { n: 22, part: 2, type: 'order', kind: '순서', lv: 2,
+    q: 'AI 가 답을 만드는 순서대로 놓아 봅니다.',
+    items: { A: '그중 그럴듯한 말을 골라 붙인다', B: '지금까지의 글을 본다', C: '다음 말 후보를 떠올린다', D: '답이 끝날 때까지 반복한다' },
+    ans: 'BCAD',
+    exp: '지금까지 글을 보고 후보를 떠올린 뒤, 그럴듯한 말을 골라 붙이기를 반복합니다.' },
+  { n: 23, part: 2, type: 'mc', kind: '4지선다', lv: 1,
+    q: '모르는 것도 그럴듯하게 지어낸 틀린 말을 무엇이라고 할까?',
+    opts: ['컨텍스트', '커밋', '클론', '할루시네이션'], ans: 3,
+    exp: 'LLM 은 모르는 것도 그럴듯하게 이어 쓸 때가 있습니다.' },
+  { n: 24, part: 2, type: 'mc', kind: '상황', lv: 3,
+    q: 'AI 가 "퀴즈를 다 만들었습니다" 라고 했다. 할루시네이션을 막으려면?',
+    opts: ['결과를 직접 열어 정답을 확인한다', '같은 부탁을 열 번 보낸다', '바로 /clear 한다', '그냥 믿고 친구에게 보낸다'], ans: 0,
+    exp: '다 됐다는 말만 믿지 않고, 결과를 직접 열어 내 눈으로 확인합니다.' },
+  { n: 25, part: 2, type: 'mc', kind: '4지선다', lv: 1,
+    q: 'AI 가 글을 읽을 때 잘게 나누는 조각의 이름은?',
+    opts: ['폴더', '픽셀', '토큰', '커밋'], ans: 2,
+    exp: 'AI 는 글을 토큰이라는 조각으로 나누고, 다음 말 맞히기도 한 토큰씩 합니다.' },
+  { n: 26, part: 2, type: 'ox', kind: 'OX', lv: 2,
+    q: '글자 수와 토큰(조각) 수는 언제나 똑같다.',
+    ans: 'X',
+    exp: '한글은 1~2글자, 영어는 단어나 단어 조각이 한 토큰이라 글자 수와 다릅니다.' },
+  { n: 27, part: 2, type: 'mc', kind: '4지선다', lv: 3,
+    q: '토큰 수와 관계가 없는 것은?',
+    opts: ['AI 를 쓰는 비용', '답하는 데 걸리는 시간', '내 GitHub 아이디', 'AI 가 한 번에 볼 수 있는 양'], ans: 2,
+    exp: '볼 수 있는 양, 비용, 시간은 모두 토큰으로 셉니다.' },
+  { n: 28, part: 2, type: 'mc', kind: '빈칸', lv: 1,
+    q: 'AI 가 지금 펼쳐 놓고 보고 있는 책상 전부를 (    )(이)라고 합니다.',
+    opts: ['컨텍스트', '저장소', '모델', 'diff'], ans: 0,
+    exp: '대화, 읽은 파일, CLAUDE.md 가 책상(컨텍스트)에 올라갑니다.' },
+  { n: 29, part: 2, type: 'mc', kind: '4지선다', lv: 2,
+    q: 'Claude 채팅 입력창의 동그라미가 보여 주는 것은?',
+    opts: ['커밋 개수', '인터넷 속도', '지금 쓰는 모델', '책상(컨텍스트)이 찬 정도'], ans: 3,
+    exp: '동그라미는 컨텍스트, 그 왼쪽 이름은 모델입니다.' },
+  { n: 30, part: 2, type: 'ox', kind: 'OX', lv: 3,
+    q: '책상이 가득 차면 지난 대화를 지우지 않고 요약본으로 접는다.',
+    ans: 'O',
+    exp: '요약본은 짧아서 세부가 흐려질 수 있습니다.' },
+  { n: 31, part: 2, type: 'mc', kind: '상황', lv: 2,
+    q: '다른 새 작업을 시작하기 전에 책상을 비우는 명령은?',
+    opts: ['/quiz', '/clear', '/push', '/save'], ans: 1,
+    exp: '/clear 는 새 작업 전에 책상(컨텍스트)을 비웁니다.' },
+  { n: 32, part: 2, type: 'mc', kind: '4지선다', lv: 3,
+    q: '/clear 를 해도 규칙과 목표가 남아 있는 까닭은?',
+    opts: ['Pages 에 올려 두어서', '매번 다시 읽히는 CLAUDE.md 에 적어 두어서', '커밋을 해 두어서', '토큰이 많아서'], ans: 1,
+    exp: 'CLAUDE.md 는 새 대화의 첫 부탁보다 먼저 다시 읽히는 메모입니다.' },
+  { n: 33, part: 2, type: 'match', kind: '짝 맞히기', lv: 2,
+    q: 'Claude 모델 4형제와 설명을 짝 지어 봅니다.',
+    leftTitle: '모델', rightTitle: '설명',
+    left: ['Fable', 'Opus', 'Sonnet', 'Haiku'],
+    right: { '가': '빠르고 균형 잡힌 모델', '나': '가장 빠르고 가벼운 모델', '다': '가장 똑똑하고 가장 비싼 모델', '라': '깊게 생각하는 강한 모델(우리 수업)' },
+    ans: ['다', '라', '가', '나'],
+    exp: '똑똑할수록 느리고 비쌉니다. 우리 수업은 Opus 하나를 씁니다.' },
+  { n: 34, part: 2, type: 'mc', kind: '4지선다', lv: 1,
+    q: '채팅 입력창에 보이는, 우리 수업에서 쓰는 모델은?',
+    opts: ['Fable', 'Opus', 'Sonnet', 'Haiku'], ans: 1,
+    exp: '수업에서는 Opus 하나를 씁니다.' },
+  { n: 35, part: 2, type: 'ox', kind: 'OX', lv: 1,
+    q: 'Claude 도 LLM 의 하나다.',
+    ans: 'O',
+    exp: 'Claude 처럼 엄청 많은 글을 읽고 말을 다루는 AI 를 LLM 이라고 부릅니다.' },
+  { n: 36, part: 2, type: 'mc', kind: '상황', lv: 2,
+    q: 'AI 에게 같은 질문을 다시 했더니 이번엔 다른 이름을 지어 줬다. 왜일까?',
+    opts: ['인터넷이 끊겨서', '커밋을 안 해서', 'AI 가 고장 나서', '다음 말을 매번 새로 골라 이어 쓰기 때문에'], ans: 3,
+    exp: 'AI 는 검색처럼 같은 글을 찾지 않고, 매번 새 문장을 한 조각씩 만듭니다.' },
+
+  // ===== Part 3 =====
+  { n: 37, part: 3, type: 'mc', kind: '4지선다', lv: 1,
+    q: 'Claude Code 에게 "재생 버튼 색만 초록으로 바꿔 줘" 라고 하면?',
+    opts: ['그 부분을 찾아 그 부분만 고친다', '아무것도 하지 않는다', '새 파일을 만든다', '파일 전체를 처음부터 다시 쓴다'], ans: 0,
+    exp: '파일을 직접 열어 읽고, 고칠 줄을 찾아 그 줄만 바꿉니다.' },
+  { n: 38, part: 3, type: 'order', kind: '순서', lv: 2,
+    q: 'Claude Code 가 고치는 4단계를 순서대로 놓아 봅니다.',
+    items: { A: '파일 찾아 읽기', B: '그 부분만 수정하기', C: '부탁 이해하기', D: '고칠 곳 정하기' },
+    ans: 'CADB',
+    exp: '먼저 읽고, 찾고, 그다음 고칩니다.' },
+  { n: 39, part: 3, type: 'ox', kind: 'OX', lv: 2,
+    q: '파일 전체를 통째로 다시 쓰면 잘 되던 곳까지 바뀔 수 있다.',
+    ans: 'O',
+    exp: 'TRACK 1 에서 재생 버튼만 바꾸려다 볼륨 칸이 사라진 것처럼, 통째로 다시 쓰면 다른 곳도 바뀝니다.' },
+  { n: 40, part: 3, type: 'mc', kind: '4지선다', lv: 2,
+    q: '그 부분만 고칠 때 좋은 점이 아닌 것은?',
+    opts: ['잘 되던 곳이 망가지지 않는다', '바뀐 줄로 확인할 수 있다', '파일이 저절로 Pages 에 올라간다', '빠르다'], ans: 2,
+    exp: 'Pages 에 올리려면 커밋하고 푸시해야 합니다.' },
+  { n: 41, part: 3, type: 'mc', kind: '상황', lv: 2,
+    q: '"색 바꿔 줘" 라고만 부탁하면 어떤 일이 생길까?',
+    opts: ['저절로 커밋된다', '파일이 지워진다', '색이 들어간 줄이 많아 AI 가 어디인지 헷갈린다', '정확히 한 줄만 바로 바뀐다'], ans: 2,
+    exp: '모호하면 후보가 많아집니다. 어디를 바꿀지 말해 줍니다.' },
+  { n: 42, part: 3, type: 'mc', kind: '빈칸', lv: 1,
+    q: '또렷한 부탁에는 어디 · 무엇 · (    )이(가) 들어갑니다.',
+    opts: ['어떻게', '언제', '누가', '왜'], ans: 0,
+    exp: '예: 재생 버튼(어디) 색(무엇)을 초록으로(어떻게).' },
+  { n: 43, part: 3, type: 'mc', kind: '부탁 고치기', lv: 2,
+    q: '"색 바꿔 줘" 를 바르게 고친 부탁은?',
+    opts: ['"전부 다시 만들어 줘"', '"아무 색이나 바꿔 줘"', '"색 좀 예쁘게 해 줘"', '"재생 버튼 색을 초록으로 바꿔 줘"'], ans: 3,
+    exp: '어디(재생 버튼) · 무엇(색) · 어떻게(초록으로)가 모두 들어 있습니다.' },
+  { n: 44, part: 3, type: 'mc', kind: '부탁 고치기', lv: 3,
+    q: '"그거 좀 크게 해 줘" 를 바르게 고친 부탁은?',
+    opts: ['"그거 진짜 크게 해 줘"', '"곡 제목 글자 크기를 두 배로 키워 줘"', '"다 크게 해 줘"', '"처음부터 다시 만들어 줘"'], ans: 1,
+    exp: '"그거" 대신 어디를, "크게" 대신 얼마나를 말합니다.' },
+  { n: 45, part: 3, type: 'mc', kind: '상황', lv: 3,
+    q: 'Claude Code 가 고친 뒤 무엇이 바뀌었는지 확인하려면 어디를 보면 될까?',
+    opts: ['토큰 수', '빨강 · 초록으로 보이는 바뀐 줄', '입력창의 모델 이름', '내 GitHub 아이디'], ans: 1,
+    exp: '빨강 − 는 빠진 줄, 초록 + 는 들어온 줄입니다.' },
+  { n: 46, part: 3, type: 'match', kind: '짝 맞히기', lv: 3,
+    q: '평소에 하는 말과, 용어로 바꾼 부탁을 짝 지어 봅니다.',
+    leftTitle: '평소에 하는 말', rightTitle: '용어로 바꾼 부탁',
+    left: ['이거 남겨 둬', '인터넷에 올려', '다시 가져와', '책상 좀 비워'],
+    right: { '가': '"week-02 를 푸시해 줘"', '나': '"GitHub 의 새 커밋을 풀 해 줘"', '다': '"week-02 를 커밋해 줘"', '라': '/clear 입력하기' },
+    ans: ['다', '가', '나', '라'],
+    exp: '용어로 말하면 AI 가 되묻지 않고 한 번에 알아듣습니다.' },
+  { n: 47, part: 3, type: 'ox', kind: 'OX', lv: 1,
+    q: '부탁 끝에 "나머지는 그대로 둬" 를 붙이면 고칠 곳이 아닌 곳은 건드리지 말라는 뜻이 된다.',
+    ans: 'O',
+    exp: '그 부분만 고치라는 뜻이 더 분명해집니다.' },
+  { n: 48, part: 3, type: 'mc', kind: '빈칸', lv: 2,
+    q: '"재생 버튼 색을 초록으로 바꿔 줘" 에서 재생 버튼은 어디 · 무엇 · 어떻게 중 (    )입니다.',
+    opts: ['무엇', '어떻게', '언제', '어디'], ans: 3,
+    exp: '재생 버튼(어디) 색(무엇)을 초록으로(어떻게).' },
+  { n: 49, part: 3, type: 'mc', kind: '부탁 고치기', lv: 2,
+    q: '"글자 좀 바꿔 줘" 를 바르게 고친 부탁은?',
+    opts: ['"곡 제목을 우주 산책 (라이브) 로 바꿔 줘"', '"아무 글자나 바꿔 줘"', '"처음부터 다시 써 줘"', '"글자 다 바꿔 줘"'], ans: 0,
+    exp: '어디(곡 제목)와 어떻게(무엇으로 바꿀지)를 함께 말합니다.' },
+  { n: 50, part: 3, type: 'order', kind: '순서', lv: 3,
+    q: '고친 결과를 친구에게 보여 주기까지 순서대로 놓아 봅니다.',
+    items: { A: '바뀐 줄 확인하기', B: '커밋하고 푸시하기', C: '그 부분만 고쳐 달라고 부탁하기', D: 'Pages 주소로 열어 보기' },
+    ans: 'CABD',
+    exp: '부탁하고, 바뀐 줄을 확인한 뒤, 커밋 · 푸시하면 Pages 주소로 새 모습을 봅니다.' }
+];
+
+const NUM = ['①', '②', '③', '④'];
+const STARS = { 1: '★ 쉬움', 2: '★★ 보통', 3: '★★★ 어려움' };
+const $ = id => document.getElementById(id);
+
+let list = [], idx = 0, score = 0, wrong = [], curPart = 1;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function show(name) {
+  ['pick', 'play', 'done'].forEach(s => $(s).hidden = (s !== name));
+  $('stage').hidden = (name === 'pick');
+  window.scrollTo(0, 0);
+}
+
+// 정답을 글로 보여 주기 (문제 목록 표기 그대로)
+function answerText(q) {
+  if (q.type === 'mc') return NUM[q.ans] + ' ' + q.opts[q.ans];
+  if (q.type === 'ox') return q.ans;
+  if (q.type === 'order') return q.ans.split('').join(' → ');
+  if (q.type === 'match') return q.ans.map((r, i) => (i + 1) + '-' + r).join(' · ');
+}
+
+// ---------- 1. Part 고르기 ----------
+function renderPick() {
+  const box = $('partList');
+  box.innerHTML = '';
+  [1, 2, 3].forEach(p => {
+    const n = QUESTIONS.filter(q => q.part === p).length;
+    const b = el('button', 'part-btn');
+    b.append(el('b', null, PARTS[p]), el('span', null, n + '문제'));
+    b.onclick = () => start(p);
+    box.append(b);
+  });
+  show('pick');
+}
+
+function start(p) {
+  curPart = p;
+  list = QUESTIONS.filter(q => q.part === p);
+  idx = 0; score = 0; wrong = [];
+  hearts = MAX_HEARTS;
+  renderHearts();
+  game.reset();
+  $('stageMsg').textContent = '납치범이 쫓아온다!';
+  $('partName').textContent = PARTS[p];
+  show('play');
+  renderQuestion();
+}
+
+// ---------- 2. 문제 하나 ----------
+function renderQuestion() {
+  const q = list[idx];
+  $('count').textContent = (idx + 1) + ' / ' + list.length;
+  $('barFill').style.width = (idx / list.length * 100) + '%';
+  $('tag').textContent = 'Q' + q.n + ' · ' + q.kind + ' · ' + STARS[q.lv];
+  $('qText').textContent = q.q;
+  $('feedback').innerHTML = '';
+  $('nextBtn').hidden = true;
+  const area = $('answerArea');
+  area.innerHTML = '';
+  if (q.type === 'mc') renderMC(q, area);
+  else if (q.type === 'ox') renderOX(q, area);
+  else if (q.type === 'order') renderOrder(q, area);
+  else if (q.type === 'match') renderMatch(q, area);
+}
+
+function renderMC(q, area) {
+  const box = el('div', 'opts');
+  const btns = q.opts.map((t, i) => {
+    const b = el('button', 'opt');
+    b.append(el('span', 'no', NUM[i]), el('span', null, t));
+    b.onclick = () => {
+      btns.forEach(x => x.disabled = true);
+      btns[q.ans].classList.add('right');
+      if (i !== q.ans) b.classList.add('wrong'); else b.classList.add('hit');
+      finish(q, i === q.ans);
+    };
+    box.append(b);
+    return b;
+  });
+  area.append(box);
+}
+
+function renderOX(q, area) {
+  const box = el('div', 'opts ox');
+  const btns = ['O', 'X'].map(v => {
+    const b = el('button', 'opt', v);
+    b.onclick = () => {
+      btns.forEach(x => x.disabled = true);
+      btns[q.ans === 'O' ? 0 : 1].classList.add('right');
+      if (v !== q.ans) b.classList.add('wrong'); else b.classList.add('hit');
+      finish(q, v === q.ans);
+    };
+    box.append(b);
+    return b;
+  });
+  area.append(box);
+}
+
+function renderOrder(q, area) {
+  let picked = [];
+  area.append(el('p', 'col-title', '먼저 일어나는 것부터 차례로 누르세요.'));
+  const box = el('div', 'opts');
+  const btns = {};
+  Object.keys(q.items).forEach(k => {
+    const b = el('button', 'opt');
+    b.append(el('span', 'no', k), el('span', null, q.items[k]));
+    b.onclick = () => {
+      if (picked.includes(k)) return;
+      picked.push(k);
+      b.classList.add('picked');
+      draw();
+    };
+    btns[k] = b;
+    box.append(b);
+  });
+  const seq = el('div', 'seq');
+  const row = el('div', 'row');
+  const reset = el('button', 'btn ghost', '처음부터 다시 놓기');
+  const submit = el('button', 'btn', '정답 확인');
+  row.append(submit, reset);
+  function draw() {
+    seq.innerHTML = '';
+    if (!picked.length) seq.textContent = '여기에 순서가 쌓여요';
+    picked.forEach((k, i) => {
+      if (i) seq.append(document.createTextNode('→'));
+      seq.append(el('b', null, k));
+    });
+    submit.disabled = picked.length !== 4;
+  }
+  reset.onclick = () => {
+    picked = [];
+    Object.values(btns).forEach(b => b.classList.remove('picked'));
+    draw();
+  };
+  submit.onclick = () => {
+    Object.values(btns).forEach(b => b.disabled = true);
+    reset.disabled = true; submit.disabled = true;
+    const ok = picked.join('') === q.ans;
+    seq.classList.add(ok ? 'hit' : 'wrong');
+    finish(q, ok, '내 순서: ' + picked.join(' → '));
+  };
+  area.append(box, seq, row);
+  draw();
+}
+
+function renderMatch(q, area) {
+  const keys = Object.keys(q.right);
+  const rl = el('div', 'right-list');
+  rl.append(el('p', 'col-title', q.rightTitle));
+  keys.forEach(k => rl.append(el('div', null, k + '  ' + q.right[k])));
+  area.append(rl);
+  area.append(el('p', 'col-title', q.leftTitle + ' 마다 알맞은 짝을 고르세요.'));
+  const rows = [], sels = [];
+  q.left.forEach((t, i) => {
+    const r = el('div', 'match-row');
+    r.append(el('span', 'left', (i + 1) + '  ' + t));
+    const s = el('select');
+    s.append(new Option('고르기', ''));
+    keys.forEach(k => s.append(new Option(k, k)));
+    s.onchange = check;
+    r.append(s);
+    rows.push(r); sels.push(s);
+    area.append(r);
+  });
+  const row = el('div', 'row');
+  const submit = el('button', 'btn', '정답 확인');
+  row.append(submit);
+  area.append(row);
+  function check() { submit.disabled = sels.some(s => !s.value); }
+  check();
+  submit.onclick = () => {
+    let ok = true;
+    sels.forEach((s, i) => {
+      s.disabled = true;
+      const good = s.value === q.ans[i];
+      rows[i].classList.add(good ? 'right' : 'wrong');
+      if (!good) ok = false;
+    });
+    submit.disabled = true;
+    if (ok) rows.forEach(r => r.classList.add('hit'));
+    finish(q, ok, '내 짝: ' + sels.map((s, i) => (i + 1) + '-' + s.value).join(' · '));
+  };
+}
+
+// ---------- 맞았는지 + 해설 ----------
+function finish(q, ok, mine) {
+  if (ok) {
+    score++;
+    game.correct();
+  } else {
+    wrong.push(q);
+    hearts--;
+    renderHearts();
+    game.wrong(hearts === 0);
+  }
+  const isLast = idx === list.length - 1;
+  if (hearts === 0) $('stageMsg').textContent = '붙잡혔다…';
+  else if (isLast) { game.win(); $('stageMsg').textContent = '경찰서가 보인다!'; }
+  else $('stageMsg').textContent = ok ? '좋아, 거리를 벌렸다!' : '납치범이 가까워졌다!';
+  const fb = el('div', 'fb ' + (ok ? 'good' : 'bad'));
+  fb.append(el('strong', null, ok ? '맞았어요! 한 걸음 더 도망쳤어요' : '틀렸어요 · 장애물에 걸려 하트 -1'));
+  if (!ok && mine) fb.append(el('div', null, mine));
+  const a = el('div');
+  a.append(document.createTextNode('정답: '), el('span', 'ans', answerText(q)));
+  fb.append(a, el('div', null, q.exp));
+  $('feedback').append(fb);
+  const nb = $('nextBtn');
+  nb.textContent = (isLast || hearts === 0) ? '점수 보기' : '다음 문제';
+  nb.hidden = false;
+  nb.focus();
+}
+
+$('nextBtn').onclick = () => {
+  idx++;
+  if (idx < list.length && hearts > 0) renderQuestion();
+  else renderDone();
+};
+
+// ---------- 3. 점수 ----------
+function renderDone() {
+  const caught = hearts === 0;
+  $('doneTitle').textContent = caught
+    ? '붙잡혔어요… ' + list.length + '문제 중 ' + idx + '문제까지 도망쳤어요'
+    : '탈출 성공! 경찰서에 도착했어요 · 남은 하트 ' + hearts + '개';
+  $('scoreText').textContent = score + ' / ' + list.length;
+  const r = score / list.length;
+  $('scoreMsg').textContent = caught ? '틀린 문제를 보고 다시 도망쳐 봐요.' : r === 1 ? '모두 맞혔어요!' : r >= 0.7 ? '거의 다 맞혔어요. 틀린 문제만 다시 볼까요?' : '틀린 문제를 다시 풀어 봐요.';
+  const wl = $('wrongList');
+  wl.innerHTML = '';
+  wrong.forEach(q => wl.append(el('li', null, 'Q' + q.n + ' · ' + q.q + ' → ' + answerText(q))));
+  show('done');
+}
+
+$('retryBtn').onclick = () => start(curPart);
+$('homeBtn').onclick = renderPick;
+
+// ---------- 하트 ----------
+const MAX_HEARTS = 5;
+let hearts = MAX_HEARTS;
+function renderHearts() {
+  const h = $('hearts');
+  h.innerHTML = '';
+  for (let i = 0; i < MAX_HEARTS; i++) h.append(el('span', i < hearts ? 'heart' : 'heart lost', i < hearts ? '♥' : '♡'));
+}
+
+// ---------- 달리기 장면 (캔버스) ----------
+const game = (() => {
+  const cv = $('scene'), ctx = cv.getContext('2d');
+  const W = 720, H = 240, GROUND = 196, PX = 420;
+  cv.width = W; cv.height = H;
+  const stars = Array.from({ length: 45 }, () => [Math.random() * W, Math.random() * 110, Math.random() * 1.4 + .3]);
+  const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  let s;
+
+  function reset() {
+    s = { t: 0, scroll: 0, boost: 0, speed: 1.6, lost: 0, chaserX: 80, obs: [],
+          stumble: 0, flash: 0, shake: 0, caught: false, goal: null, won: false, pops: [] };
+  }
+  function pop(text, color) { s.pops.push({ text, color, y: 112, life: 1 }); }
+  function correct() { s.boost = 9; pop('도망쳤다!', '#7dffb0'); }
+  function wrong(caught) { s.obs.push({ x: W + 30, hit: false, kind: s.obs.length % 2, caught }); }
+  function win() { s.goal = W + 260; }
+
+  // d = 지난 화면에서 흐른 시간 (1 = 1/60초). 컴퓨터가 느려도 같은 빠르기로 움직이게 함
+  function step(d) {
+    s.t += d / 60;
+    let speed = s.caught || s.won ? 0 : 1.6 + s.boost;
+    if (s.stumble > 0) { speed = 0.3; s.stumble -= d / 60; }
+    if (s.goal !== null && !s.won && !s.caught) speed = Math.max(speed, 3.5);
+    s.boost *= Math.pow(0.955, d);
+    s.speed = speed;
+    s.scroll += speed * d;
+
+    // 장애물: 플레이어 쪽으로 다가오다가 부딪힘
+    s.obs.forEach(o => {
+      o.x -= Math.max(speed, 5) * d;
+      if (!o.hit && o.x <= PX + 16) {
+        o.hit = true; s.stumble = 0.7; s.flash = 1; s.shake = 12; s.lost++;
+        pop('쿵! 하트 -1', '#ff6b6b');
+        if (o.caught) s.caught = true;
+      }
+    });
+    s.obs = s.obs.filter(o => o.x > -60);
+
+    // 결승점(경찰서)
+    if (s.goal !== null && !s.won) {
+      s.goal -= speed * d;
+      if (s.goal <= PX + 90) { s.won = true; pop('탈출 성공!', '#7dffb0'); }
+    }
+
+    // 납치범: 틀릴수록 가까이, 맞히면 뒤로 밀림
+    let target = 80 + s.lost * 48 - s.boost * 5;
+    if (s.caught) target = PX - 34;
+    if (s.won) target = -140;
+    s.chaserX += (target - s.chaserX) * (1 - Math.pow(1 - (s.caught ? 0.06 : 0.035), d));
+
+    s.pops.forEach(p => { p.y -= 0.6 * d; p.life -= 0.012 * d; });
+    s.pops = s.pops.filter(p => p.life > 0);
+    s.flash *= Math.pow(0.9, d); s.shake *= Math.pow(0.85, d);
+  }
+
+  function person(x, ph, o) {
+    const a = Math.sin(ph) * (o.still ? 0.1 : 0.9);
+    ctx.save();
+    ctx.translate(x, GROUND);
+    ctx.scale(o.sc, o.sc);
+    ctx.rotate(o.lean || 0);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = o.limb; ctx.lineWidth = 6;
+    const hip = [0, -30], sh = [5, -54];
+    const leg = d => {
+      const k = [hip[0] + Math.sin(d) * 12, hip[1] + 15];
+      const f = [k[0] + Math.sin(d - 0.7) * 14, k[1] + Math.cos(d - 0.7) * 14];
+      ctx.beginPath(); ctx.moveTo(...hip); ctx.lineTo(...k); ctx.lineTo(...f); ctx.stroke();
+    };
+    const arm = d => {
+      const e = [sh[0] + Math.sin(d) * 10, sh[1] + 11];
+      const h = [e[0] + Math.sin(d + 1) * 10, e[1] + 6];
+      ctx.beginPath(); ctx.moveTo(...sh); ctx.lineTo(...e); ctx.lineTo(...h); ctx.stroke();
+    };
+    leg(-a); arm(a);
+    ctx.strokeStyle = o.body; ctx.lineWidth = 11;
+    ctx.beginPath(); ctx.moveTo(...hip); ctx.lineTo(...sh); ctx.stroke();
+    ctx.strokeStyle = o.limb; ctx.lineWidth = 6;
+    leg(a); arm(-a);
+    if (o.hood) {
+      ctx.fillStyle = o.body;
+      ctx.beginPath(); ctx.moveTo(-4, -76); ctx.lineTo(18, -68); ctx.lineTo(16, -54); ctx.lineTo(-2, -54); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ff2a2a';
+      ctx.fillRect(9, -66, 3, 2); ctx.fillRect(14, -66, 3, 2);
+    } else {
+      ctx.fillStyle = '#f1c9a5';
+      ctx.beginPath(); ctx.arc(9, -64, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2b1d16';
+      ctx.beginPath(); ctx.arc(8, -67, 8, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.save();
+    if (s.shake > 0.5) ctx.translate((Math.random() - .5) * s.shake, (Math.random() - .5) * s.shake);
+
+    // 밤하늘 · 별 · 달
+    const g = ctx.createLinearGradient(0, 0, 0, GROUND);
+    g.addColorStop(0, '#07080d'); g.addColorStop(1, '#1d1a28');
+    ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.fillStyle = '#cfd3e0';
+    stars.forEach(([x, y, r]) => ctx.fillRect(x, y, r, r));
+    ctx.fillStyle = '#e8e2c4';
+    ctx.beginPath(); ctx.arc(640, 42, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#07080d';
+    ctx.beginPath(); ctx.arc(633, 37, 15, 0, Math.PI * 2); ctx.fill();
+
+    // 먼 건물 (천천히 지나감)
+    const far = s.scroll * 0.25, P = 90, k0 = Math.floor(far / P);
+    for (let j = -1; j < 10; j++) {
+      const id = k0 + j, x = j * P - (far % P), h = 55 + hash(id) * 75;
+      ctx.fillStyle = '#12141d';
+      ctx.fillRect(x, GROUND - h, 82, h);
+      for (let r = 0; r < Math.floor(h / 18) - 1; r++) for (let c = 0; c < 3; c++) {
+        ctx.fillStyle = hash(id * 13 + r * 5 + c) > 0.8 ? 'rgba(233,196,106,.75)' : '#1c1f2c';
+        ctx.fillRect(x + 12 + c * 22, GROUND - h + 10 + r * 18, 10, 9);
+      }
+    }
+
+    // 가로등 (빛이 깜빡임)
+    const LP = 300, lk = Math.floor(s.scroll / LP);
+    for (let j = -1; j < 4; j++) {
+      const x = j * LP - (s.scroll % LP) + 150;
+      const flick = hash(lk + j) > 0.6 && Math.sin(s.t * 23 + j) > 0.6 ? 0.25 : 1;
+      const cone = ctx.createRadialGradient(x, GROUND - 92, 4, x, GROUND, 120);
+      cone.addColorStop(0, `rgba(255,214,140,${0.32 * flick})`); cone.addColorStop(1, 'rgba(255,214,140,0)');
+      ctx.fillStyle = cone;
+      ctx.beginPath(); ctx.moveTo(x - 6, GROUND - 92); ctx.lineTo(x - 80, GROUND); ctx.lineTo(x + 80, GROUND); ctx.lineTo(x + 6, GROUND - 92); ctx.fill();
+      ctx.fillStyle = '#2a2c33'; ctx.fillRect(x - 2, GROUND - 100, 4, 100);
+      ctx.fillStyle = `rgba(255,224,160,${flick})`; ctx.fillRect(x - 9, GROUND - 104, 18, 6);
+    }
+
+    // 땅 · 차선
+    ctx.fillStyle = '#1b1c22'; ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20);
+    ctx.fillStyle = '#34363e'; ctx.fillRect(-20, GROUND, W + 40, 3);
+    ctx.fillStyle = '#5a5c45';
+    for (let x = -(s.scroll % 60); x < W; x += 60) ctx.fillRect(x, GROUND + 24, 28, 3);
+
+    // 경찰서 (마지막 문제 뒤에 나타남)
+    if (s.goal !== null) {
+      const x = s.goal;
+      ctx.fillStyle = '#28324a'; ctx.fillRect(x, GROUND - 110, 150, 110);
+      ctx.fillStyle = '#e9c46a'; ctx.fillRect(x + 18, GROUND - 70, 30, 28); ctx.fillRect(x + 100, GROUND - 70, 30, 28);
+      ctx.fillStyle = '#121620'; ctx.fillRect(x + 60, GROUND - 52, 30, 52);
+      ctx.fillStyle = '#dfe6f5'; ctx.fillRect(x + 30, GROUND - 100, 90, 20);
+      ctx.fillStyle = '#1d3a8a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('경찰서', x + 75, GROUND - 85);
+      const blink = Math.sin(s.t * 10) > 0;
+      ctx.fillStyle = blink ? '#ff3b3b' : '#3b6bff';
+      ctx.beginPath(); ctx.arc(x + 75, GROUND - 116, 7, 0, Math.PI * 2); ctx.fill();
+      const glow = ctx.createRadialGradient(x + 75, GROUND - 116, 2, x + 75, GROUND - 116, 70);
+      glow.addColorStop(0, blink ? 'rgba(255,59,59,.35)' : 'rgba(59,107,255,.35)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow; ctx.fillRect(x - 10, GROUND - 190, 170, 150);
+    }
+
+    // 장애물: 나무 상자 / 공사 차단기
+    s.obs.forEach(o => {
+      if (o.kind === 0) {
+        ctx.fillStyle = '#7a5530'; ctx.fillRect(o.x, GROUND - 34, 34, 34);
+        ctx.strokeStyle = '#4a3219'; ctx.lineWidth = 3;
+        ctx.strokeRect(o.x + 2, GROUND - 32, 30, 30);
+        ctx.beginPath(); ctx.moveTo(o.x + 3, GROUND - 31); ctx.lineTo(o.x + 31, GROUND - 3); ctx.moveTo(o.x + 31, GROUND - 31); ctx.lineTo(o.x + 3, GROUND - 3); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#ddd'; ctx.fillRect(o.x, GROUND - 30, 46, 12);
+        ctx.fillStyle = '#d93030';
+        for (let i = 0; i < 46; i += 12) ctx.fillRect(o.x + i, GROUND - 30, 6, 12);
+        ctx.fillStyle = '#888'; ctx.fillRect(o.x + 4, GROUND - 18, 4, 18); ctx.fillRect(o.x + 38, GROUND - 18, 4, 18);
+      }
+    });
+
+    // 납치범 손전등 빛 + 납치범
+    if (s.chaserX > -100) {
+      const hx = s.chaserX + 22, hy = GROUND - 62;
+      const beam = ctx.createLinearGradient(hx, 0, hx + 260, 0);
+      beam.addColorStop(0, 'rgba(255,245,190,.28)'); beam.addColorStop(1, 'rgba(255,245,190,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 260, hy - 50 + Math.sin(s.t * 3) * 10); ctx.lineTo(hx + 260, hy + 60 + Math.sin(s.t * 3) * 10); ctx.closePath(); ctx.fill();
+      person(s.chaserX, s.t * 9, { sc: 1.25, body: '#050507', limb: '#0c0c10', hood: true, still: s.caught });
+    }
+
+    // 주인공 (도망치는 아이)
+    const lean = s.stumble > 0 ? 0.5 : s.caught ? 0.15 : 0.08 + Math.min(s.speed, 10) * 0.01;
+    person(PX, s.t * (7 + s.speed * 1.3), { sc: 1, body: '#3d7be0', limb: '#e8e8e8', lean, still: s.won || s.caught });
+
+    // 글자 띄우기
+    ctx.textAlign = 'center'; ctx.font = 'bold 20px sans-serif';
+    s.pops.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillText(p.text, PX + 10, p.y); });
+    ctx.globalAlpha = 1;
+
+    if (s.caught && s.chaserX > PX - 50) {
+      ctx.fillStyle = 'rgba(120,0,0,.35)'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      ctx.fillStyle = '#ff5a5a'; ctx.font = 'bold 34px sans-serif'; ctx.fillText('붙잡혔다!', W / 2, 70);
+    }
+
+    // 부딪혔을 때 빨간 번쩍 + 가장자리 어둡게
+    if (s.flash > 0.02) { ctx.fillStyle = `rgba(255,30,30,${s.flash * 0.35})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
+    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, W * 0.65);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.7)');
+    ctx.fillStyle = v; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.restore();
+  }
+
+  let last = 0;
+  function frame(ts) {
+    const d = last ? Math.min(4, (ts - last) / (1000 / 60)) : 1;
+    last = ts;
+    step(d); draw();
+    requestAnimationFrame(frame);
+  }
+  reset(); requestAnimationFrame(frame);
+  return { reset, correct, wrong, win };
+})();
+
+renderPick();
+</script>
+</body>
+</html>
