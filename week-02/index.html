@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>납치 탈출 퀴즈</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
   /* 납치 느낌: 늘 어두운 밤 색 + 빨간 경고색 */
   :root {
@@ -130,7 +131,16 @@
   .heart { color: #ff4d5e; text-shadow: 0 0 8px rgba(255, 77, 94, .6); }
   .heart.lost { color: #4a4c55; text-shadow: none; }
   .stage-msg { color: var(--muted); font-size: .9rem; }
-  #scene { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #0b0d14; }
+  #scene { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; border-radius: 12px; border: 1px solid var(--line); background: #0b0d14; }
+  /* 1인칭 화면 위에 겹치는 것들: 백미러 · 빨간 번쩍 · 글자 */
+  .view { position: relative; }
+  .view::after { content: ""; position: absolute; inset: 0; border-radius: 12px; pointer-events: none; box-shadow: inset 0 0 60px 18px rgba(0, 0, 0, .85); }
+  .mirror { position: absolute; top: 4%; left: 35%; width: 30%; height: 20%; border: 3px solid #2b2d34; border-radius: 10px; box-shadow: 0 3px 10px rgba(0, 0, 0, .8); pointer-events: none; z-index: 1; }
+  .fx { position: absolute; inset: 0; border-radius: 12px; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255, 0, 0, .15) 30%, rgba(200, 0, 0, .85) 100%); }
+  .pops { position: absolute; left: 0; right: 0; top: 40%; text-align: center; pointer-events: none; }
+  .pop { font-weight: 800; font-size: 1.4rem; text-shadow: 0 2px 8px #000; animation: popUp 1.2s ease-out forwards; }
+  @keyframes popUp { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-42px); opacity: 0; } }
+  .big { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 16px; font-size: 2.2rem; font-weight: 800; text-shadow: 0 0 14px #000, 0 2px 4px #000; pointer-events: none; z-index: 2; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -144,14 +154,20 @@
   <section id="pick">
     <p class="story">눈을 떠 보니 낯선 창고 안. 밧줄이 느슨해진 틈에 밖으로 뛰쳐나왔어요.<br>
       <b>문제를 맞히면</b> 앞으로 달려 납치범과 멀어지고, <b>틀리면</b> 장애물에 부딪혀 하트 ♥ 가 하나 줄어요.<br>
-      하트 5개가 다 떨어지기 전에 경찰서까지 도망치세요!</p>
+      하트 5개가 다 떨어지기 전에 경찰서까지 도망치세요! 화면 위 <b>백미러</b>에 뒤쫓아 오는 납치범이 보여요.</p>
     <div class="parts" id="partList"></div>
   </section>
 
   <!-- 달리기 장면 (문제 풀기 · 점수 화면에서 보임) -->
   <section class="stage" id="stage" hidden>
     <div class="stage-top"><span class="hearts" id="hearts"></span><span class="stage-msg" id="stageMsg"></span></div>
-    <canvas id="scene"></canvas>
+    <div class="view">
+      <canvas id="scene"></canvas>
+      <div class="mirror" id="mirror"></div>
+      <div class="fx" id="fx"></div>
+      <div class="pops" id="pops"></div>
+      <div class="big" id="bigText" hidden></div>
+    </div>
   </section>
 
   <!-- 2. 문제 풀기 -->
@@ -665,215 +681,292 @@ function renderHearts() {
   for (let i = 0; i < MAX_HEARTS; i++) h.append(el('span', i < hearts ? 'heart' : 'heart lost', i < hearts ? '♥' : '♡'));
 }
 
-// ---------- 달리기 장면 (캔버스) ----------
+// ---------- 1인칭 3D 달리기 장면 (Three.js) ----------
 const game = (() => {
-  const cv = $('scene'), ctx = cv.getContext('2d');
-  const W = 720, H = 240, GROUND = 196, PX = 420;
-  cv.width = W; cv.height = H;
-  const stars = Array.from({ length: 45 }, () => [Math.random() * W, Math.random() * 110, Math.random() * 1.4 + .3]);
-  const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-  let s;
-
-  function reset() {
-    s = { t: 0, scroll: 0, boost: 0, speed: 1.6, lost: 0, chaserX: 80, obs: [],
-          stumble: 0, flash: 0, shake: 0, caught: false, goal: null, won: false, pops: [] };
+  const cv = $('scene'), fx = $('fx'), big = $('bigText'), pops = $('pops'), mirror = $('mirror');
+  function pop(text, color) {
+    const p = el('div', 'pop', text);
+    p.style.color = color;
+    pops.append(p);
+    setTimeout(() => p.remove(), 1300);
   }
-  function pop(text, color) { s.pops.push({ text, color, y: 112, life: 1 }); }
+  function bigText(text, color) { big.textContent = text; big.style.color = color; big.hidden = false; }
+
+  // 인터넷이 끊겨 3D 도구를 못 불러오면 퀴즈만 동작
+  if (typeof THREE === 'undefined') {
+    bigText('3D 화면은 인터넷이 연결돼야 보여요', '#9a9ca4');
+    big.style.fontSize = '1rem';
+    mirror.hidden = true;
+    const no = () => {};
+    return { reset: no, correct: no, wrong: no, win: no };
+  }
+
+  const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x03040a);
+  scene.fog = new THREE.FogExp2(0x03040a, 0.05);
+  const cam = new THREE.PerspectiveCamera(70, 2, 0.05, 200);
+  cam.rotation.order = 'YXZ';
+  const rear = new THREE.PerspectiveCamera(28, 1.5 * 2, 0.05, 120); // 백미러용 (뒤를 봄)
+  rear.rotation.order = 'YXZ';
+  scene.add(new THREE.HemisphereLight(0x2a3558, 0x030303, 0.3));
+  const moon = new THREE.DirectionalLight(0x7080b0, 0.18);
+  moon.position.set(-6, 12, 4);
+  scene.add(moon);
+
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o));
+  const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  function canvasTex(w, h, paint) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    paint(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  // ----- 길 (아주 어둡게) -----
+  const LEN = 240;
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(9, 400), M(0x060608, { roughness: 0.95 }));
+  road.rotation.x = -Math.PI / 2;
+  scene.add(road);
+  const walkL = new THREE.Mesh(new THREE.PlaneGeometry(3, 400), M(0x0e0f12));
+  const walkR = walkL.clone();
+  [walkL, walkR].forEach((w, i) => { w.rotation.x = -Math.PI / 2; w.position.set(i ? 6 : -6, 0.08, 0); scene.add(w); });
+  const dashMat = M(0x2a2b22, { roughness: 1 });
+  const dashes = [];
+  for (let i = 0; i < 30; i++) {
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 2.2), dashMat);
+    d.rotation.x = -Math.PI / 2; d.position.set(0, 0.01, -i * 8);
+    scene.add(d); dashes.push(d);
+  }
+
+  // ----- 건물 (창문 불빛) -----
+  const winMats = [1, 2, 3, 4].map(seed => M(0x0b0c10, {
+    emissive: 0xffffff, emissiveIntensity: 0.85,
+    emissiveMap: canvasTex(64, 128, (g, w, h) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) {
+        const r = hash(seed * 31 + y * 7 + x);
+        g.fillStyle = r > 0.8 ? '#ffcf73' : r > 0.74 ? '#8fb3ff' : '#0c0d12';
+        g.fillRect(4 + x * 15, 6 + y * 15, 9, 9);
+      }
+    })
+  }));
+  const recyclers = [];
+  [-1, 1].forEach(side => {
+    for (let i = 0; i < 24; i++) {
+      const w = 6 + hash(i * 3 + side) * 4, h = 8 + hash(i * 5 + side * 2) * 16;
+      const b = box(w, h, 9.4, winMats[(i + (side > 0 ? 2 : 0)) % 4]);
+      b.position.set(side * (7.5 + w / 2), h / 2, -i * 10);
+      scene.add(b); recyclers.push(b);
+    }
+  });
+
+  // ----- 가로등 (몇 개는 깜빡임) -----
+  const lamps = [];
+  const poleMat = M(0x1a1b20), bulbMat = M(0x111111, { emissive: 0xffd08a, emissiveIntensity: 1 });
+  for (let i = 0; i < 8; i++) {
+    const g = new THREE.Group();
+    const side = i % 2 ? 1 : -1;
+    const pole = box(0.12, 5, 0.12, poleMat); pole.position.y = 2.5;
+    const arm = box(1.2, 0.08, 0.08, poleMat); arm.position.set(-side * 0.55, 4.95, 0);
+    const bulb = box(0.5, 0.12, 0.25, bulbMat.clone()); bulb.position.set(-side * 1.05, 4.85, 0);
+    const light = new THREE.PointLight(0xffc27a, 1.1, 13, 2); light.position.set(-side * 1.05, 4.6, 0);
+    g.add(pole, arm, bulb, light);
+    g.position.set(side * 5, 0, -i * 30 - 6);
+    g.userData = { light, bulb, flicker: hash(i + 9) > 0.6 };
+    scene.add(g); lamps.push(g); recyclers.push(g);
+  }
+  recyclers.push(...dashes);
+
+  // ----- 납치범 (보통 사람 모습) -----
+  const kid = new THREE.Group();
+  const skin = M(0xd9a982), jacket = M(0x5a5f69), jeans = M(0x34486b), capMat = M(0x2a2d33), hairMat = M(0x1b1b1b), shoe = M(0x111111);
+  const limb = (w, h, d, mat, px, py) => {
+    const pivot = new THREE.Group(); pivot.position.set(px, py, 0);
+    const m = box(w, h, d, mat); m.position.y = -h / 2; pivot.add(m);
+    kid.add(pivot); return pivot;
+  };
+  const legL = limb(0.19, 0.92, 0.21, jeans, -0.12, 0.95), legR = limb(0.19, 0.92, 0.21, jeans, 0.12, 0.95);
+  [legL, legR].forEach(l => { const s = box(0.21, 0.1, 0.32, shoe); s.position.set(0, -0.92, -0.05); l.add(s); });
+  const torso = box(0.52, 0.72, 0.3, jacket); torso.position.y = 1.32; kid.add(torso);
+  const armL = limb(0.14, 0.68, 0.16, jacket, -0.34, 1.64), armR = limb(0.14, 0.68, 0.16, jacket, 0.34, 1.64);
+  [armL, armR].forEach(a => { const h = box(0.12, 0.12, 0.12, skin); h.position.y = -0.72; a.add(h); });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), skin); head.position.y = 1.86; kid.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hairMat); hair.position.y = 1.87; kid.add(hair);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.162, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), capMat); cap.position.y = 1.9; kid.add(cap);
+  const brim = box(0.24, 0.025, 0.16, capMat); brim.position.set(0, 1.92, -0.17); kid.add(brim);
+  // 손전등: 내 앞길까지 비춤 (가까울수록 밝음)
+  const torch = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.22, 8), M(0x222222, { emissive: 0xfff1c0, emissiveIntensity: 0.4 }));
+  torch.rotation.x = Math.PI / 2; torch.position.set(0, -0.7, -0.1); armR.add(torch);
+  const beam = new THREE.SpotLight(0xfff1c0, 2.2, 32, 0.32, 0.55, 1.3);
+  beam.position.set(0.34, 1.2, -0.3); kid.add(beam);
+  const beamTarget = new THREE.Object3D(); beamTarget.position.set(0, 0, -14); kid.add(beamTarget);
+  beam.target = beamTarget;
+  // 손전등 빛이 번져 납치범 몸이 백미러에 보이게 하는 약한 빛
+  const glow = new THREE.PointLight(0xffe2b0, 0.9, 4, 2); glow.position.set(0, 1.5, -1.2); kid.add(glow);
+  scene.add(kid);
+
+  // ----- 장애물 -----
+  const crateMat = M(0x6b4a2a), stripeTex = canvasTex(64, 16, (g) => {
+    for (let x = 0; x < 64; x += 16) { g.fillStyle = '#e8e8e8'; g.fillRect(x, 0, 8, 16); g.fillStyle = '#c42424'; g.fillRect(x + 8, 0, 8, 16); }
+  });
+  const barMat = M(0xffffff, { map: stripeTex, emissive: 0x331111 });
+  function makeObstacle(kind) {
+    const g = new THREE.Group();
+    if (kind === 0) {
+      const c = box(1, 1, 1, crateMat); c.position.y = 0.5; g.add(c);
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry), new THREE.LineBasicMaterial({ color: 0x2e1d0e }));
+      e.position.y = 0.5; g.add(e);
+    } else {
+      const bar = box(2.4, 0.3, 0.1, barMat); bar.position.y = 0.85; g.add(bar);
+      [-1, 1].forEach(sd => { const leg = box(0.08, 0.85, 0.5, M(0x666666)); leg.position.set(sd * 1.0, 0.42, 0); g.add(leg); });
+      const warn = box(0.12, 0.12, 0.12, M(0x200000, { emissive: 0xff2a2a, emissiveIntensity: 1.5 })); warn.position.set(1.0, 1.08, 0); g.add(warn);
+      g.userData.warn = warn;
+    }
+    return g;
+  }
+
+  // ----- 경찰서 (마지막에 나타남) -----
+  const goal = new THREE.Group();
+  const station = box(12, 7, 8, M(0x1e2638)); station.position.y = 3.5; goal.add(station);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.2), new THREE.MeshBasicMaterial({
+    map: canvasTex(256, 64, (g, w, h) => {
+      g.fillStyle = '#e4ebf7'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#1d3a8a'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('경찰서', w / 2, h / 2 + 2);
+    })
+  }));
+  sign.position.set(0, 5.4, 4.02); goal.add(sign);
+  const door = box(1.8, 2.6, 0.1, M(0x10131a, { emissive: 0xffd890, emissiveIntensity: 0.35 })); door.position.set(0, 1.3, 4.02); goal.add(door);
+  const sirenR = new THREE.PointLight(0xff2a2a, 0, 25, 2), sirenB = new THREE.PointLight(0x2a5cff, 0, 25, 2);
+  sirenR.position.set(-2, 7.6, 4.5); sirenB.position.set(2, 7.6, 4.5);
+  const bulbR = box(0.5, 0.4, 0.5, M(0x220000, { emissive: 0xff2a2a })), bulbB = box(0.5, 0.4, 0.5, M(0x000022, { emissive: 0x2a5cff }));
+  bulbR.position.set(-2, 7.2, 3.6); bulbB.position.set(2, 7.2, 3.6);
+  goal.add(sirenR, sirenB, bulbR, bulbB);
+  goal.visible = false;
+  scene.add(goal);
+
+  // ----- 상태 -----
+  let z = 0, s;
+  function reset() {
+    if (s) s.obs.forEach(o => scene.remove(o.g));
+    s = { t: 0, boost: 0, lost: 0, dist: 10, obs: [], stumble: 0, flash: 0, shake: 0, caught: false, won: false,
+          goalZ: null, yaw: 0, pitch: 0, speed: 0 };
+    goal.visible = false; sirenR.intensity = sirenB.intensity = 0;
+    big.hidden = true; mirror.hidden = false; fx.style.opacity = 0;
+  }
   function correct() { s.boost = 9; pop('도망쳤다!', '#7dffb0'); }
-  function wrong(caught) { s.obs.push({ x: W + 30, hit: false, kind: s.obs.length % 2, caught }); }
-  function win() { s.goal = W + 260; }
+  function wrong(caught) {
+    const kind = s.obs.length % 2, g = makeObstacle(kind);
+    g.position.set(0, 0, z - 10);
+    scene.add(g);
+    s.obs.push({ g, hit: false, caught, spin: 0 });
+  }
+  function win() { s.goalZ = z - 48; goal.position.set(0, 0, s.goalZ - 14); goal.visible = true; }
 
-  // d = 지난 화면에서 흐른 시간 (1 = 1/60초). 컴퓨터가 느려도 같은 빠르기로 움직이게 함
-  function step(d) {
-    s.t += d / 60;
-    let speed = s.caught || s.won ? 0 : 1.6 + s.boost;
-    if (s.stumble > 0) { speed = 0.3; s.stumble -= d / 60; }
-    if (s.goal !== null && !s.won && !s.caught) speed = Math.max(speed, 3.5);
-    s.boost *= Math.pow(0.955, d);
-    s.speed = speed;
-    s.scroll += speed * d;
+  function step(dt) {
+    s.t += dt;
+    let speed = 4 + s.boost;
+    if (s.obs.some(o => !o.hit)) speed = Math.max(speed, 7);
+    if (s.goalZ !== null && !s.won) speed = Math.max(speed, 7);
+    if (s.stumble > 0) { speed = 0.5; s.stumble -= dt; }
+    if (s.caught || s.won) speed = 0;
+    s.boost *= Math.pow(0.3, dt);
+    s.speed += (speed - s.speed) * (1 - Math.pow(0.02, dt));
+    z -= s.speed * dt;
 
-    // 장애물: 플레이어 쪽으로 다가오다가 부딪힘
+    // 장애물에 부딪힘
     s.obs.forEach(o => {
-      o.x -= Math.max(speed, 5) * d;
-      if (!o.hit && o.x <= PX + 16) {
-        o.hit = true; s.stumble = 0.7; s.flash = 1; s.shake = 12; s.lost++;
+      if (!o.hit && z - o.g.position.z < 1.2) {
+        o.hit = true; s.stumble = 0.8; s.flash = 1; s.shake = 0.18; s.lost++;
         pop('쿵! 하트 -1', '#ff6b6b');
         if (o.caught) s.caught = true;
       }
+      if (o.hit && o.spin < 1.3) { o.spin += dt * 4; o.g.rotation.x = -o.spin; o.g.position.z -= dt * 2; }
+      if (o.g.userData.warn) o.g.userData.warn.visible = Math.sin(s.t * 12) > 0;
     });
-    s.obs = s.obs.filter(o => o.x > -60);
+    s.obs = s.obs.filter(o => { const keep = o.g.position.z < z + 8; if (!keep) scene.remove(o.g); return keep; });
 
-    // 결승점(경찰서)
-    if (s.goal !== null && !s.won) {
-      s.goal -= speed * d;
-      if (s.goal <= PX + 90) { s.won = true; pop('탈출 성공!', '#7dffb0'); }
+    // 경찰서 도착
+    if (s.goalZ !== null && !s.won && z - s.goalZ < 2) {
+      s.won = true; pop('탈출 성공!', '#7dffb0'); bigText('탈출 성공!', '#7dffb0');
+    }
+    if (goal.visible) {
+      const on = Math.sin(s.t * 9) > 0;
+      sirenR.intensity = on ? 3 : 0.2; sirenB.intensity = on ? 0.2 : 3;
+      bulbR.material.emissiveIntensity = on ? 2 : 0.2; bulbB.material.emissiveIntensity = on ? 0.2 : 2;
     }
 
-    // 납치범: 틀릴수록 가까이, 맞히면 뒤로 밀림
-    let target = 80 + s.lost * 48 - s.boost * 5;
-    if (s.caught) target = PX - 34;
-    if (s.won) target = -140;
-    s.chaserX += (target - s.chaserX) * (1 - Math.pow(1 - (s.caught ? 0.06 : 0.035), d));
+    // 납치범 거리: 틀릴수록 가까이, 맞히면 멀어짐
+    let target = 2.5 + (MAX_HEARTS - s.lost) * 1.5 + s.boost * 0.5;
+    if (s.caught) target = 1.4;
+    if (s.won) target = 45;
+    s.dist += (target - s.dist) * (1 - Math.pow(s.caught ? 0.25 : 0.4, dt));
+    kid.position.set(0.3, 0, z + s.dist);
+    const run = s.caught && s.dist < 1.8 ? 0.05 : 0.75;
+    const ph = s.t * 9;
+    legL.rotation.x = Math.sin(ph) * run; legR.rotation.x = -Math.sin(ph) * run;
+    armL.rotation.x = -Math.sin(ph) * run; armR.rotation.x = -1.1 + Math.sin(ph) * 0.15;
+    kid.position.y = Math.abs(Math.sin(ph)) * 0.06 * run;
 
-    s.pops.forEach(p => { p.y -= 0.6 * d; p.life -= 0.012 * d; });
-    s.pops = s.pops.filter(p => p.life > 0);
-    s.flash *= Math.pow(0.9, d); s.shake *= Math.pow(0.85, d);
-  }
-
-  function person(x, ph, o) {
-    const a = Math.sin(ph) * (o.still ? 0.1 : 0.9);
-    ctx.save();
-    ctx.translate(x, GROUND);
-    ctx.scale(o.sc, o.sc);
-    ctx.rotate(o.lean || 0);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = o.limb; ctx.lineWidth = 6;
-    const hip = [0, -30], sh = [5, -54];
-    const leg = d => {
-      const k = [hip[0] + Math.sin(d) * 12, hip[1] + 15];
-      const f = [k[0] + Math.sin(d - 0.7) * 14, k[1] + Math.cos(d - 0.7) * 14];
-      ctx.beginPath(); ctx.moveTo(...hip); ctx.lineTo(...k); ctx.lineTo(...f); ctx.stroke();
-    };
-    const arm = d => {
-      const e = [sh[0] + Math.sin(d) * 10, sh[1] + 11];
-      const h = [e[0] + Math.sin(d + 1) * 10, e[1] + 6];
-      ctx.beginPath(); ctx.moveTo(...sh); ctx.lineTo(...e); ctx.lineTo(...h); ctx.stroke();
-    };
-    leg(-a); arm(a);
-    ctx.strokeStyle = o.body; ctx.lineWidth = 11;
-    ctx.beginPath(); ctx.moveTo(...hip); ctx.lineTo(...sh); ctx.stroke();
-    ctx.strokeStyle = o.limb; ctx.lineWidth = 6;
-    leg(a); arm(-a);
-    if (o.hood) {
-      ctx.fillStyle = o.body;
-      ctx.beginPath(); ctx.moveTo(-4, -76); ctx.lineTo(18, -68); ctx.lineTo(16, -54); ctx.lineTo(-2, -54); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ff2a2a';
-      ctx.fillRect(9, -66, 3, 2); ctx.fillRect(14, -66, 3, 2);
-    } else {
-      ctx.fillStyle = '#f1c9a5';
-      ctx.beginPath(); ctx.arc(9, -64, 8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#2b1d16';
-      ctx.beginPath(); ctx.arc(8, -67, 8, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function draw() {
-    ctx.save();
-    if (s.shake > 0.5) ctx.translate((Math.random() - .5) * s.shake, (Math.random() - .5) * s.shake);
-
-    // 밤하늘 · 별 · 달
-    const g = ctx.createLinearGradient(0, 0, 0, GROUND);
-    g.addColorStop(0, '#07080d'); g.addColorStop(1, '#1d1a28');
-    ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
-    ctx.fillStyle = '#cfd3e0';
-    stars.forEach(([x, y, r]) => ctx.fillRect(x, y, r, r));
-    ctx.fillStyle = '#e8e2c4';
-    ctx.beginPath(); ctx.arc(640, 42, 17, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#07080d';
-    ctx.beginPath(); ctx.arc(633, 37, 15, 0, Math.PI * 2); ctx.fill();
-
-    // 먼 건물 (천천히 지나감)
-    const far = s.scroll * 0.25, P = 90, k0 = Math.floor(far / P);
-    for (let j = -1; j < 10; j++) {
-      const id = k0 + j, x = j * P - (far % P), h = 55 + hash(id) * 75;
-      ctx.fillStyle = '#12141d';
-      ctx.fillRect(x, GROUND - h, 82, h);
-      for (let r = 0; r < Math.floor(h / 18) - 1; r++) for (let c = 0; c < 3; c++) {
-        ctx.fillStyle = hash(id * 13 + r * 5 + c) > 0.8 ? 'rgba(233,196,106,.75)' : '#1c1f2c';
-        ctx.fillRect(x + 12 + c * 22, GROUND - h + 10 + r * 18, 10, 9);
-      }
-    }
-
-    // 가로등 (빛이 깜빡임)
-    const LP = 300, lk = Math.floor(s.scroll / LP);
-    for (let j = -1; j < 4; j++) {
-      const x = j * LP - (s.scroll % LP) + 150;
-      const flick = hash(lk + j) > 0.6 && Math.sin(s.t * 23 + j) > 0.6 ? 0.25 : 1;
-      const cone = ctx.createRadialGradient(x, GROUND - 92, 4, x, GROUND, 120);
-      cone.addColorStop(0, `rgba(255,214,140,${0.32 * flick})`); cone.addColorStop(1, 'rgba(255,214,140,0)');
-      ctx.fillStyle = cone;
-      ctx.beginPath(); ctx.moveTo(x - 6, GROUND - 92); ctx.lineTo(x - 80, GROUND); ctx.lineTo(x + 80, GROUND); ctx.lineTo(x + 6, GROUND - 92); ctx.fill();
-      ctx.fillStyle = '#2a2c33'; ctx.fillRect(x - 2, GROUND - 100, 4, 100);
-      ctx.fillStyle = `rgba(255,224,160,${flick})`; ctx.fillRect(x - 9, GROUND - 104, 18, 6);
-    }
-
-    // 땅 · 차선
-    ctx.fillStyle = '#1b1c22'; ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20);
-    ctx.fillStyle = '#34363e'; ctx.fillRect(-20, GROUND, W + 40, 3);
-    ctx.fillStyle = '#5a5c45';
-    for (let x = -(s.scroll % 60); x < W; x += 60) ctx.fillRect(x, GROUND + 24, 28, 3);
-
-    // 경찰서 (마지막 문제 뒤에 나타남)
-    if (s.goal !== null) {
-      const x = s.goal;
-      ctx.fillStyle = '#28324a'; ctx.fillRect(x, GROUND - 110, 150, 110);
-      ctx.fillStyle = '#e9c46a'; ctx.fillRect(x + 18, GROUND - 70, 30, 28); ctx.fillRect(x + 100, GROUND - 70, 30, 28);
-      ctx.fillStyle = '#121620'; ctx.fillRect(x + 60, GROUND - 52, 30, 52);
-      ctx.fillStyle = '#dfe6f5'; ctx.fillRect(x + 30, GROUND - 100, 90, 20);
-      ctx.fillStyle = '#1d3a8a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('경찰서', x + 75, GROUND - 85);
-      const blink = Math.sin(s.t * 10) > 0;
-      ctx.fillStyle = blink ? '#ff3b3b' : '#3b6bff';
-      ctx.beginPath(); ctx.arc(x + 75, GROUND - 116, 7, 0, Math.PI * 2); ctx.fill();
-      const glow = ctx.createRadialGradient(x + 75, GROUND - 116, 2, x + 75, GROUND - 116, 70);
-      glow.addColorStop(0, blink ? 'rgba(255,59,59,.35)' : 'rgba(59,107,255,.35)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = glow; ctx.fillRect(x - 10, GROUND - 190, 170, 150);
-    }
-
-    // 장애물: 나무 상자 / 공사 차단기
-    s.obs.forEach(o => {
-      if (o.kind === 0) {
-        ctx.fillStyle = '#7a5530'; ctx.fillRect(o.x, GROUND - 34, 34, 34);
-        ctx.strokeStyle = '#4a3219'; ctx.lineWidth = 3;
-        ctx.strokeRect(o.x + 2, GROUND - 32, 30, 30);
-        ctx.beginPath(); ctx.moveTo(o.x + 3, GROUND - 31); ctx.lineTo(o.x + 31, GROUND - 3); ctx.moveTo(o.x + 31, GROUND - 31); ctx.lineTo(o.x + 3, GROUND - 3); ctx.stroke();
-      } else {
-        ctx.fillStyle = '#ddd'; ctx.fillRect(o.x, GROUND - 30, 46, 12);
-        ctx.fillStyle = '#d93030';
-        for (let i = 0; i < 46; i += 12) ctx.fillRect(o.x + i, GROUND - 30, 6, 12);
-        ctx.fillStyle = '#888'; ctx.fillRect(o.x + 4, GROUND - 18, 4, 18); ctx.fillRect(o.x + 38, GROUND - 18, 4, 18);
-      }
+    // 다시 쓰는 길·건물·가로등
+    recyclers.forEach(o => { if (o.position.z > z + 15) o.position.z -= LEN; });
+    road.position.z = walkL.position.z = walkR.position.z = z - 150;
+    lamps.forEach((g, i) => {
+      const u = g.userData;
+      const k = u.flicker && Math.sin(s.t * 23 + i * 3) > 0.7 ? 0.15 : 1;
+      u.light.intensity = 1.1 * k; u.bulb.material.emissiveIntensity = k;
     });
 
-    // 납치범 손전등 빛 + 납치범
-    if (s.chaserX > -100) {
-      const hx = s.chaserX + 22, hy = GROUND - 62;
-      const beam = ctx.createLinearGradient(hx, 0, hx + 260, 0);
-      beam.addColorStop(0, 'rgba(255,245,190,.28)'); beam.addColorStop(1, 'rgba(255,245,190,0)');
-      ctx.fillStyle = beam;
-      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 260, hy - 50 + Math.sin(s.t * 3) * 10); ctx.lineTo(hx + 260, hy + 60 + Math.sin(s.t * 3) * 10); ctx.closePath(); ctx.fill();
-      person(s.chaserX, s.t * 9, { sc: 1.25, body: '#050507', limb: '#0c0c10', hood: true, still: s.caught });
+    // 카메라: 달릴 때 흔들림, 부딪히면 고개 숙임, 붙잡히면 뒤돌아봄
+    const bobAmt = Math.min(1, s.speed / 4);
+    const bob = Math.sin(s.t * (7 + s.speed * 0.7)) * 0.06 * bobAmt;
+    s.yaw += ((s.caught ? Math.PI : 0) - s.yaw) * (1 - Math.pow(0.08, dt));
+    s.pitch += ((s.stumble > 0 ? -0.4 : s.caught ? 0.12 : 0) - s.pitch) * (1 - Math.pow(0.002, dt));
+    s.shake *= Math.pow(0.02, dt);
+    const sh = () => (Math.random() - 0.5) * s.shake;
+    cam.position.set(Math.cos(s.t * 4) * 0.03 * bobAmt + sh(), 1.6 + bob + sh(), z);
+    cam.rotation.set(s.pitch + sh(), s.yaw, Math.sin(s.t * 3.5) * 0.01 * bobAmt);
+    rear.position.copy(cam.position);
+    rear.rotation.set(-0.05, Math.PI, 0);
+
+    // 빨간 번쩍
+    s.flash *= Math.pow(0.08, dt);
+    const caughtNow = s.caught && s.dist < 1.9;
+    fx.style.opacity = Math.min(1, s.flash * 0.8 + (caughtNow ? 0.55 : 0));
+    if (caughtNow && big.hidden) bigText('붙잡혔다!', '#ff5a5a');
+    mirror.hidden = s.caught || s.won;
+  }
+
+  function render() {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const size = renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, w, h);
+    renderer.render(scene, cam);
+    if (!s.caught && !s.won) {
+      // 백미러: 화면 위쪽 가운데 (CSS #mirror 자리와 같게)
+      const mw = w * 0.3, mh = h * 0.2, mx = w * 0.35, my = h - h * 0.04 - mh;
+      rear.aspect = mw / mh; rear.updateProjectionMatrix();
+      renderer.setScissorTest(true);
+      renderer.setScissor(mx, my, mw, mh);
+      renderer.setViewport(mx, my, mw, mh);
+      renderer.render(scene, rear);
+      renderer.setScissorTest(false);
     }
-
-    // 주인공 (도망치는 아이)
-    const lean = s.stumble > 0 ? 0.5 : s.caught ? 0.15 : 0.08 + Math.min(s.speed, 10) * 0.01;
-    person(PX, s.t * (7 + s.speed * 1.3), { sc: 1, body: '#3d7be0', limb: '#e8e8e8', lean, still: s.won || s.caught });
-
-    // 글자 띄우기
-    ctx.textAlign = 'center'; ctx.font = 'bold 20px sans-serif';
-    s.pops.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillText(p.text, PX + 10, p.y); });
-    ctx.globalAlpha = 1;
-
-    if (s.caught && s.chaserX > PX - 50) {
-      ctx.fillStyle = 'rgba(120,0,0,.35)'; ctx.fillRect(-20, -20, W + 40, H + 40);
-      ctx.fillStyle = '#ff5a5a'; ctx.font = 'bold 34px sans-serif'; ctx.fillText('붙잡혔다!', W / 2, 70);
-    }
-
-    // 부딪혔을 때 빨간 번쩍 + 가장자리 어둡게
-    if (s.flash > 0.02) { ctx.fillStyle = `rgba(255,30,30,${s.flash * 0.35})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
-    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, W * 0.65);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.7)');
-    ctx.fillStyle = v; ctx.fillRect(-20, -20, W + 40, H + 40);
-    ctx.restore();
   }
 
   let last = 0;
   function frame(ts) {
-    const d = last ? Math.min(4, (ts - last) / (1000 / 60)) : 1;
+    const dt = last ? Math.min(0.1, (ts - last) / 1000) : 1 / 60;
     last = ts;
-    step(d); draw();
+    step(dt); render();
     requestAnimationFrame(frame);
   }
   reset(); requestAnimationFrame(frame);
