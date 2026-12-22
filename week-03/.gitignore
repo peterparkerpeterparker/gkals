@@ -3,3 +3,6 @@ assets/face_sheet.png
 *.jpg
 *.jpeg
 art/sheet.png
+
+# 파이썬이 저절로 만드는 폴더
+__pycache__/
