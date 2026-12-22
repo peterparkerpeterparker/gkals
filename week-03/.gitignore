@@ -6,3 +6,8 @@ art/sheet.png
 
 # 파이썬이 저절로 만드는 폴더
 __pycache__/
+
+# pet.exe 만들 때 생기는 것 (exe 에는 내 얼굴 그림이 들어 있어서 올리지 않는다)
+build/
+dist/
+*.spec
